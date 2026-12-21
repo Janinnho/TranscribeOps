@@ -1,6 +1,6 @@
 # TranscribeOps Modell API (Whisper API Service)
 
-Der Modell-API-Service ist ein eigenständiger Flask-Server, der eine **OpenAI-kompatible** Transkriptions-API bereitstellt. Er unterstützt drei Engines — **WhisperX** (faster-whisper mit Word-Alignment), **NeMo** (NVIDIA Parakeet) und **Parakeet ONNX** (sherpa-onnx für Moondream Parakeet Ultra und Redux) — und kann mehrere Modelle gleichzeitig betreiben. Verwaltet wird alles über ein integriertes **Admin-UI** auf Port 8000.
+Der eigenständige Flask-Server stellt eine **OpenAI-kompatible** Transkriptions-API bereit. Über das **Admin-UI** auf Port 8000 lassen sich WhisperX, NeMo, Parakeet ONNX und Cohere Transcribe 2 parallel betreiben.
 
 ## Inhaltsverzeichnis
 
@@ -23,7 +23,7 @@ Der Modell-API-Service ist ein eigenständiger Flask-Server, der eine **OpenAI-k
 | Eigenschaft | Wert |
 |------------|------|
 | **Framework** | Flask + Gunicorn (Hauptprozess), Werkzeug (Instanz-Worker) |
-| **Engines** | WhisperX (faster-whisper + Alignment + Diarization), NeMo (Parakeet TDT), Parakeet ONNX (sherpa-onnx, Ultra/Redux, CPU im Standard-Image) |
+| **Engines** | WhisperX (faster-whisper + Alignment + Diarization), NeMo (Parakeet TDT), Parakeet ONNX (sherpa-onnx, Ultra/Redux, CPU im Standard-Image), Cohere (Transcribe 2 / Nano) |
 | **API-Kompatibilität** | OpenAI Whisper API (`/v1/audio/transcriptions`) |
 | **Externer Port** | 8000 — einziger Einstiegspunkt für API **und** Admin-UI |
 | **Admin-UI** | `http://<host>:8000/admin` |
@@ -63,7 +63,7 @@ Schlafende Instanzen (siehe [RAM-Freigabe](#timeout-und-ram-freigabe)) werden be
 
 Erreichbar unter `http://<host>:8000/admin` (Passwort: `ADMIN_PASSWORD`). Drei Bereiche:
 
-1. **Modelle** — Kuratierter Katalog zum Herunterladen (Whisper-Größen, NeMo-Parakeet-Varianten, Parakeet Primeline sowie Moondream Parakeet Ultra / Redux über die Engine Parakeet ONNX). Zusätzlich lassen sich **eigene HuggingFace-Repos** per `repo_id` laden; NeMo-Modelle funktionieren auch als einzelne `.nemo`-Checkpoint-Datei (Community-Finetunes). Ultra und Redux müssen die sherpa-onnx-Pakete aus dem Katalog sein (encoder/decoder/joiner + `tokens.txt`), nicht die Photon-/safetensors-Repos.
+1. **Modelle** — Kuratierter Katalog zum Herunterladen (Whisper-Größen, Cohere Transcribe 2 und Nano, NeMo-Parakeet-Varianten, Parakeet Primeline sowie Moondream Parakeet Ultra / Redux über die Engine Parakeet ONNX). Zusätzlich lassen sich **eigene HuggingFace-Repos** per `repo_id` laden; NeMo-Modelle funktionieren auch als einzelne `.nemo`-Checkpoint-Datei (Community-Finetunes). Ultra und Redux müssen die sherpa-onnx-Pakete aus dem Katalog sein (encoder/decoder/joiner + `tokens.txt`), nicht die Photon-/safetensors-Repos.
 2. **Instanzen** — Instanzen anlegen (Name = API-Alias, Engine, Modell, Device, Compute-Type, Timeout, RAM-Freigabe), starten/stoppen, Einstellungen ändern. Die Main-Engine erscheint als erste Zeile und kann hier umkonfiguriert werden (löst einen Reload aus; reine Timeout-/RAM-Änderungen nicht).
 3. **API-Keys** — Bearer-Keys erzeugen und widerrufen (gehasht gespeichert).
 
@@ -147,10 +147,24 @@ Beides pro Modell im Admin-UI einstellbar (Instanz-Einstellungen bzw. Main-Engin
 | `parakeet-primeline` | NeMo | ~2,5 GB | **Deutsch-optimiertes** Parakeet-Finetune (CC-BY-4.0) |
 | `parakeet-ultra` | Parakeet ONNX | ~653 MB | Moondream **Parakeet Ultra** (CC-BY-4.0), sherpa-onnx int8. Stärker in DE/EN als NVIDIA TDT 0.6B v3. 25 europäische Sprachen. CPU im Standard-Image. |
 | `parakeet-redux` | Parakeet ONNX | ~397 MB | Moondream **Parakeet Redux** (CC-BY-4.0). Photon-Gewichte ~178 MB; der Katalog lädt den sherpa-onnx-CPU-Export. Dieselben 25 Sprachen. |
+| [`cohere-transcribe-2.0`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere | ~4,3 GB | Cohere Transcribe 2 (2B, Apache 2.0) |
+| [`cohere-transcribe-2.0-nano`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) | Cohere | ~912 MB | Cohere Transcribe 2 Nano (450M, Apache 2.0) |
 
 Parakeet ONNX ignoriert den Compute-Typ: die ONNX-Graphen sind bereits quantisiert (Ultra int8, Redux ternärer Encoder). Das Standard-Image nutzt den CPU-Build von sherpa-onnx. `device=cuda` oder `mps` fällt auf CPU zurück und meldet das über `/health`, außer das Wheel wurde mit `-DSHERPA_ONNX_ENABLE_GPU=ON` gebaut (in diesem Image nicht). Diarization läuft weiter über pyannote, wenn die Anfrage sie verlangt und `HF_TOKEN` gesetzt ist; Wort-Timestamps kommen von sherpa. Lange Dateien werden in 30-s-Fenster mit 2 s Überlappung geschnitten (`PARAKEET_ONNX_CHUNK_SECS`, `PARAKEET_ONNX_CHUNK_OVERLAP_SECS`), nicht in NeMos 300-s-Scheiben.
 
 Alignment-Modelle (wav2vec2 für en/fr/de/es/it) sind ins Image eingebacken; pyannote-Diarization wird beim ersten Start mit `HF_TOKEN` automatisch geladen. Alle Modelle und die Admin-Datenbank liegen im Volume unter `/root/.cache` und überleben Container-Neustarts.
+
+### Cohere Transcribe 2 und Nano
+
+1. Nach dem Update den Dienst mit `docker compose up -d --build whisper` neu bauen. Unter **Admin → Modelle** das gewünschte Cohere-Modell herunterladen.
+2. Unter **Instanzen** die Haupt-Engine ändern oder eine Instanz mit der Engine **Cohere Transcribe 2 / Nano** anlegen. Bei wenig RAM empfiehlt sich Nano. Die CPU nutzt `float32`, die GPU unterstützt `float16` und `float32`. Die Integer-Einstellungen von WhisperX werden auf CPU zu `float32` und auf GPU zu `float16`. `/health` zeigt den aktiven Datentyp.
+3. Für eine Instanz namens `cohere-nano` den Parameter `model=cohere-nano` an `/v1/audio/transcriptions` senden. Die Haupt-Engine bleibt über `model=whisper-1` erreichbar.
+
+Beide Modelle unterstützen `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi` und `zh`. Für kurze Diktate möglichst `language=de` oder die passende Sprache angeben. Ohne Vorgabe erkennt Cohere die Sprache selbst, gibt den erkannten Code aber nicht zurück. Die API meldet dann `auto`.
+
+Mit `response_format=verbose_json` liefert die Engine eigene Wortzeitstempel, für Chinesisch und Japanisch Zeitstempel pro Token. Sie teilt lange Aufnahmen an leisen Stellen in Abschnitte von höchstens 35 Sekunden und verarbeitet bis zu `WHISPER_BATCH_SIZE` Abschnitte gleichzeitig. Bei knappem Speicher diesen Wert reduzieren. Das Wörterbuch (`prompt`) und die optionale Sprechertrennung (`diarize=true`, pyannote mit `HF_TOKEN`) funktionieren wie bei Parakeet.
+
+Die Engine `cohere` lädt die offiziellen Modelle aus dem gemeinsamen Hugging-Face-Cache. Das Docker-Image verwendet dafür einen eigenen Python-Prozess mit Transformers 5 und teilt die vorhandene PyTorch-Installation. Außerhalb von Docker eine separate Python-Umgebung mit `torch==2.8.0`, `torchaudio==2.8.0` und den Paketen aus `whisper-api/requirements-cohere.txt` einrichten und `COHERE_PYTHON` auf deren Python-Interpreter setzen.
 
 ---
 

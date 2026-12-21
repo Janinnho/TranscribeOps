@@ -67,6 +67,15 @@ RUN python /tmp/patch_nemo_numpy2.py && rm /tmp/patch_nemo_numpy2.py
 COPY prefetch_torch_align.py /tmp/prefetch_torch_align.py
 RUN python /tmp/prefetch_torch_align.py && rm /tmp/prefetch_torch_align.py
 
+# Cohere ASR v2 needs Transformers 5 and a newer huggingface-hub than
+# WhisperX allows. Only its inference subprocess uses this environment.
+# Share the selected CPU/CUDA/ROCm torch build and torchaudio alignment.
+COPY requirements-cohere.txt .
+ENV COHERE_PYTHON=/opt/cohere/bin/python
+RUN python -m venv --system-site-packages /opt/cohere && \
+    "$COHERE_PYTHON" -m pip install --no-cache-dir -r requirements-cohere.txt && \
+    "$COHERE_PYTHON" -c "from transformers import CohereAsrV2ForConditionalGeneration, CohereAsrV2Processor; from torchaudio.functional import forced_align"
+
 COPY . .
 
 # Default environment — per-instance settings werden ab jetzt über das Admin-UI verwaltet.

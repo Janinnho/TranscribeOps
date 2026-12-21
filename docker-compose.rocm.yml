@@ -13,7 +13,7 @@
 # setups never load this file.
 #
 # IMPORTANT — what actually runs on the GPU:
-#   NeMo/Parakeet models  -> GPU. This is the reason to use this file.
+#   NeMo/Parakeet, Cohere -> GPU via PyTorch.
 #   Whisper models        -> CPU, always. WhisperX runs on faster-whisper /
 #                            CTranslate2, which has no ROCm backend. The admin
 #                            dashboard says so out loud instead of pretending.

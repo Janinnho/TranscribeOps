@@ -2,7 +2,7 @@
 
 Each entry describes a model that can be downloaded from HuggingFace and
 used by a whisper-api instance. `kind` drives the color grouping on the
-dashboard: 'whisper' / 'parakeet' = transcription, 'diarize' = diarization,
+dashboard: 'whisper' / 'parakeet' / 'cohere' = transcription, 'diarize' = diarization,
 'align' = alignment.
 """
 from dataclasses import dataclass
@@ -12,8 +12,8 @@ from dataclasses import dataclass
 class CatalogEntry:
     id: str              # short ID used in forms (matches engine .model)
     repo_id: str         # HuggingFace repo
-    kind: str            # 'whisper' | 'parakeet' | 'diarize' | 'align'
-    engine: str          # 'whisperx' | 'nemo' | 'parakeet_onnx'
+    kind: str            # key in KIND_LABELS
+    engine: str          # key in the engine registry
     display_name: str
     description: str
     size_hint: str       # human-readable rough size
@@ -78,6 +78,22 @@ CATALOG: list[CatalogEntry] = [
         "~397 MB",
     ),
 
+    # ----- Cohere ASR v2 (Transformers) -----
+    CatalogEntry(
+        "cohere-transcribe-2.0", "CohereLabs/cohere-transcribe-2.0", "cohere", "cohere",
+        "Cohere Transcribe 2 (2B)",
+        "14 Sprachen einschließlich Deutsch, automatische Spracherkennung und "
+        "integrierte Wortzeitstempel. Apache 2.0.",
+        "~4.3 GB",
+    ),
+    CatalogEntry(
+        "cohere-transcribe-2.0-nano", "CohereLabs/cohere-transcribe-2.0-nano", "cohere", "cohere",
+        "Cohere Transcribe 2 Nano (450M)",
+        "Kompaktes Modell für Geräte mit weniger Speicher. Dieselben 14 Sprachen "
+        "und integrierten Wortzeitstempel wie Transcribe 2. Apache 2.0.",
+        "~912 MB",
+    ),
+
     # NOTE: Alignment (wav2vec2) and Diarization (pyannote) are intentionally
     # NOT listed here. Alignment bundles (en/fr/de/es/it) are baked into the
     # image via prefetch_torch_align.py; pyannote is fetched on first boot by
@@ -105,13 +121,17 @@ def by_kind(kind: str) -> list[CatalogEntry]:
     return [e for e in CATALOG if e.kind == kind]
 
 
+TRANSCRIPTION_KINDS = ("whisper", "parakeet", "cohere")
+
+
 def transcription_entries() -> list[CatalogEntry]:
-    return [e for e in CATALOG if e.kind in ("whisper", "parakeet")]
+    return [e for e in CATALOG if e.kind in TRANSCRIPTION_KINDS]
 
 
 KIND_LABELS = {
     "whisper": "Transkription (Whisper)",
     "parakeet": "Transkription (Parakeet)",
+    "cohere": "Transkription (Cohere)",
     "diarize": "Sprechererkennung",
     "align": "Wort-Alignment",
 }
@@ -119,6 +139,7 @@ KIND_LABELS = {
 KIND_COLORS = {
     "whisper": "blue",
     "parakeet": "teal",
+    "cohere": "purple",
     "diarize": "green",
     "align": "purple",
 }

@@ -159,6 +159,16 @@ const AdminUI = (() => {
     });
   }
 
+  function updateComputeTypes(form) {
+    const { engine, device, compute_type: compute } = form.elements;
+    const cohere = engine.value === "cohere";
+    const cpu = (device.selectedOptions[0]?.dataset.device || device.value) === "cpu";
+    for (const option of compute.options) {
+      option.disabled = cohere && option.value !== "float32" && (cpu || option.value !== "float16");
+    }
+    if (compute.selectedOptions[0]?.disabled) compute.value = cpu ? "float32" : "float16";
+  }
+
   // ----- Main engine (Default) -----
   function wireMainEngineActions() {
     const editBtn = document.querySelector('[data-action="edit-main"]');
@@ -211,6 +221,7 @@ const AdminUI = (() => {
       refilterModels(currentModel);
       deviceSel.value = editBtn.dataset.device || "cpu";
       computeSel.value = editBtn.dataset.computeType || "int8";
+      updateComputeTypes(form);
       const timeoutInput = document.getElementById("edit-main-timeout");
       const idleInput = document.getElementById("edit-main-idle");
       if (timeoutInput) timeoutInput.value = editBtn.dataset.timeoutSecs || "0";
@@ -219,7 +230,11 @@ const AdminUI = (() => {
       else dialog.setAttribute("open", "");
     });
 
-    engineSel.addEventListener("change", () => refilterModels(""));
+    engineSel.addEventListener("change", () => {
+      refilterModels("");
+      updateComputeTypes(form);
+    });
+    deviceSel.addEventListener("change", () => updateComputeTypes(form));
     cancelBtn.addEventListener("click", () => dialog.close());
 
     form.addEventListener("submit", async (ev) => {
@@ -314,6 +329,7 @@ const AdminUI = (() => {
     const modelSel = form.querySelector('[name="model"]');
     const origOptions = [...modelSel.options].map(o => ({ value: o.value, label: o.textContent, engine: o.dataset.engine }));
     function refilter() {
+      updateComputeTypes(form);
       modelSel.innerHTML = "";
       origOptions.filter(o => o.engine === engineSel.value).forEach(o => {
         const opt = document.createElement("option");
@@ -322,6 +338,7 @@ const AdminUI = (() => {
       });
     }
     engineSel.addEventListener("change", refilter);
+    form.elements.device.addEventListener("change", () => updateComputeTypes(form));
     refilter();
 
     form.addEventListener("submit", async (ev) => {

@@ -14,7 +14,7 @@ from typing import Callable
 
 from flask import Flask, request, jsonify
 
-from engines import EngineUnavailable
+from engines import EngineUnavailable, InvalidTranscriptionRequest
 
 logger = logging.getLogger("whisper-api.core")
 
@@ -181,7 +181,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
                     entry["result"] = result
                     entry["completed_at"] = time.time()
         except Exception as e:
-            if isinstance(e, EngineUnavailable):
+            if isinstance(e, (EngineUnavailable, InvalidTranscriptionRequest)):
                 msg = str(e)  # our own crafted message, safe for clients
                 logger.info("Async transcription rejected: %s", e)
             else:
@@ -255,6 +255,8 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
             return jsonify({"task_id": task_id}), 202
 
         def _error_response(e: Exception):
+            if isinstance(e, InvalidTranscriptionRequest):
+                return jsonify({"error": {"message": str(e), "type": "invalid_request"}}), 400
             if isinstance(e, EngineUnavailable):
                 # Reload in flight or load never succeeded — distinguishable
                 # from a real server error so clients can retry. The message

@@ -4,7 +4,7 @@ from flask import Blueprint, render_template
 import hardware
 
 from .auth import login_required
-from .catalog import CATALOG, KIND_LABELS, KIND_COLORS
+from .catalog import KIND_LABELS, KIND_COLORS, TRANSCRIPTION_KINDS
 from .engines_list import engines_choices
 from .downloads import catalog_status, bundled_models_status
 from . import db as admin_db
@@ -23,7 +23,7 @@ def register_page_routes(bp: Blueprint, config: dict) -> None:
         for inst in instances:
             model_to_instances.setdefault(inst["model"], []).append(inst)
 
-        grouped = {"whisper": [], "parakeet": [], "diarize": [], "align": []}
+        grouped = {kind: [] for kind in KIND_LABELS}
         for e in entries:
             e["instances"] = model_to_instances.get(e["id"], [])
             grouped.setdefault(e["kind"], []).append(e)
@@ -43,7 +43,7 @@ def register_page_routes(bp: Blueprint, config: dict) -> None:
             "main_engine": main_cfg.get("engine", "whisperx"),
             "main_model": main_cfg.get("model", config["default_model"]),
             "main_device": main_cfg.get("device", config["default_device"]),
-            "main_compute_type": main_cfg.get("compute_type", config["default_compute_type"]),
+            "main_compute_type": main_state.get("resolved_compute_type") or main_cfg.get("compute_type", config["default_compute_type"]),
             "main_reload_status": main_state.get("reload", {}).get("status", "idle"),
             "main_reload_error": main_state.get("reload", {}).get("error"),
             # Resolved device + fallback note: config says what was asked for,
@@ -81,7 +81,7 @@ def register_page_routes(bp: Blueprint, config: dict) -> None:
     def instances():
         rows = admin_db.list_instances(db_path)
         statuses = [supervisor.instance_status(r) for r in rows]
-        downloaded = [e for e in catalog_status(db_path) if e["downloaded"] and e["kind"] in ("whisper", "parakeet")]
+        downloaded = [e for e in catalog_status(db_path) if e["downloaded"] and e["kind"] in TRANSCRIPTION_KINDS]
 
         # Prepend the main engine on port 8000 as a synthetic "is_main" row
         # so it shows up in the same table. It can be edited (engine + model)

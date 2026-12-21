@@ -111,12 +111,12 @@ def register_api_routes(bp: Blueprint, config: dict) -> None:
 
         users: list[str] = []
         for row in admin_db.list_instances(db_path):
-            if row.get("model") == entry.id:
+            if row.get("model") in (entry.id, entry.repo_id):
                 users.append(row["name"])
         main = config["main_engine_state"]() or {}
         if not main.get("disabled"):
             main_model = (main.get("config") or {}).get("model") or ""
-            if main_model == entry.id:
+            if main_model in (entry.id, entry.repo_id):
                 users.append(_("Main engine"))
         if users:
             return jsonify({

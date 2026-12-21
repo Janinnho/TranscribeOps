@@ -56,7 +56,7 @@
   {% if system_info.hardware.backend == 'rocm' and not system_info.ct2_cuda %}
   <p class="group-note">
     <strong>{{ _('AMD GPU detected (ROCm).') }}</strong>
-    {{ _('NeMo instances can use it. Whisper (CTranslate2 has no ROCm backend) and Parakeet ONNX (sherpa-onnx has no ROCm provider in this image) stay on the CPU.') }}
+    {{ _('NeMo and Cohere can use ROCm. Whisper and Parakeet ONNX run on the CPU in this image.') }}
   </p>
   {% endif %}
 </section>
@@ -118,7 +118,7 @@
   </div>
 </section>
 
-{% for kind, color in [('whisper','blue'),('parakeet','teal'),('diarize','green'),('align','purple')] %}
+{% for kind, color in kind_colors.items() %}
   {% if grouped[kind] %}
     <section class="card-group group-{{ color }}">
       <h2 class="group-title">

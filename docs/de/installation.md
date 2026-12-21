@@ -22,7 +22,7 @@
 | RAM | 4 GB | 8 GB+ (für lokales Whisper) |
 | Speicher | 5 GB | 20 GB+ (Modelle + Audio-Archiv) |
 | CPU | 2 Kerne | 4+ Kerne |
-| GPU (optional) | — | NVIDIA (CUDA) oder AMD (ROCm, nur Parakeet) |
+| GPU (optional) | — | NVIDIA (CUDA) oder AMD (ROCm, NeMo und Cohere) |
 
 ### Softwareabhängigkeiten
 
@@ -115,7 +115,7 @@ AMD-Karten brauchen einen anderen PyTorch-Build und ein eigenes Compose-Override
 docker compose -f docker-compose.yml -f docker-compose.rocm.yml up -d --build
 ```
 
-Auf AMD-GPUs laufen **nur NeMo-/Parakeet-Modelle**. Whisper-Modelle nutzen
+Auf AMD-GPUs laufen **NeMo/Parakeet und Cohere**. Whisper-Modelle nutzen
 CTranslate2, das kein ROCm-Backend hat, und bleiben auf der CPU.
 
 > Vollständige Schritt-für-Schritt-Anleitung inklusive Treiber, `HSA_OVERRIDE_GFX_VERSION`,

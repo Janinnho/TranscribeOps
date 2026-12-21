@@ -19,4 +19,9 @@ def engines_choices() -> list[dict]:
             "label": "Parakeet ONNX (sherpa-onnx, Ultra/Redux)",
             "short_label": "Parakeet ONNX (Ultra/Redux)",
         },
+        {
+            "id": "cohere",
+            "label": "Cohere Transcribe 2 / Nano (Transformers)",
+            "short_label": "Cohere Transcribe 2 / Nano",
+        },
     ]

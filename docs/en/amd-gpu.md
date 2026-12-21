@@ -25,7 +25,7 @@ Read this first — it decides whether the effort is worth it for you.
 
 | Component | AMD GPU? | Reason |
 |---|---|---|
-| **NeMo / Parakeet** (transcription) | ✅ yes | Plain PyTorch, runs through ROCm |
+| **NeMo / Parakeet**, **Cohere Transcribe 2 / Nano** (transcription) | ✅ yes | Plain PyTorch, runs through ROCm |
 | **Word alignment** (wav2vec2) | ✅ yes | PyTorch |
 | **Speaker diarization** (pyannote) | ✅ yes | PyTorch |
 | **WhisperX / Whisper models** | ❌ no | faster-whisper runs on **CTranslate2**, which has no ROCm backend |
@@ -234,7 +234,7 @@ NEMO_CHUNK_SECS=180
 
 For reference (measured on CPU, 900 s of speech): 300 s slices → 7.6 GB peak, 450 s → 11.5 GB, unsliced → 32.6 GB.
 
-**Ignore compute type.** `WHISPER_COMPUTE_TYPE` (`int8`, `float16`, …) is a CTranslate2-only parameter. The NeMo engine never reads it — the value has no effect on Parakeet whatsoever.
+**Ignore compute type.** `WHISPER_COMPUTE_TYPE` (`int8`, `float16`, …) controls precision in WhisperX and Cohere. The NeMo engine never reads it — the value has no effect on Parakeet whatsoever.
 
 **Idle unload.** Each instance can unload its model after an idle period. On a GPU with little VRAM this pays off when several models are configured in parallel.
 

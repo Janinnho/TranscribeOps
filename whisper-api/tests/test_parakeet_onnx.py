@@ -68,7 +68,7 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("parakeet_onnx", available_engines())
         self.assertIs(get_engine("parakeet_onnx"), ParakeetOnnxEngine)
         ids = [row["id"] for row in engines_choices()]
-        self.assertEqual(ids, ["whisperx", "nemo", "parakeet_onnx"])
+        self.assertEqual(ids, available_engines())
         html = (ROOT / "templates" / "instances.html").read_text()
         self.assertIn("eng.short_label", html)
         self.assertNotIn('choices=["whisperx", "nemo"]', (ROOT / "worker.py").read_text())
