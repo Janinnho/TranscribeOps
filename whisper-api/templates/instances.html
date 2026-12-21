@@ -27,7 +27,7 @@
     </label>
     <label>{{ _('Device') }}
       <select name="device">
-        <option value="auto" {% if default_device == 'auto' %}selected{% endif %}>{{ _('Automatic') }} &rarr; {{ hardware_device }}</option>
+        <option value="auto" data-device="{{ hardware_device }}" {% if default_device == 'auto' %}selected{% endif %}>{{ _('Automatic') }} &rarr; {{ hardware_device }}</option>
         <option value="cpu" {% if default_device == 'cpu' %}selected{% endif %}>CPU</option>
         <option value="cuda" {% if default_device == 'cuda' %}selected{% endif %}>CUDA / ROCm (GPU)</option>
         <option value="mps" {% if default_device == 'mps' %}selected{% endif %}>MPS (Apple)</option>
@@ -57,6 +57,9 @@
   </p>
   <p class="hint">
     {{ _('Parakeet ONNX (Ultra/Redux) ignores compute type — the ONNX weights are already quantized — and runs on CPU in the default image.') }}
+  </p>
+  <p class="hint">
+    {{ _('Cohere Transcribe 2 and Nano use float32 on CPU. On GPU, choose float16 or float32. Both models include word timestamps.') }}
   </p>
   {% if not downloaded_models %}
   <p class="hint">{{ _('No transcription models downloaded yet. Please download one under "Models" first.') }}</p>
@@ -173,7 +176,7 @@
     </label>
     <label>{{ _('Device') }}
       <select name="device">
-        <option value="auto">{{ _('Automatic') }} &rarr; {{ hardware_device }}</option>
+        <option value="auto" data-device="{{ hardware_device }}">{{ _('Automatic') }} &rarr; {{ hardware_device }}</option>
         <option value="cpu">CPU</option>
         <option value="cuda">CUDA / ROCm (GPU)</option>
         <option value="mps">MPS (Apple)</option>

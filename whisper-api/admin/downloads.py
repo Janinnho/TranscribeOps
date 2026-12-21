@@ -1,4 +1,5 @@
 """HuggingFace model downloads with progress tracking in SQLite."""
+import json
 import logging
 import os
 import threading
@@ -10,7 +11,7 @@ from .catalog import by_repo_id
 
 logger = logging.getLogger("whisper-api.downloads")
 
-HF_HOME_DIR = os.environ.get("HF_HOME", "/root/.cache/huggingface")
+HF_HOME_DIR = os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 # huggingface_hub's snapshot_download expects the "hub" subdirectory as cache_dir
 # to stay consistent with the default HF layout used by whisperx/pyannote.
 HF_CACHE_DIR = os.path.join(HF_HOME_DIR, "hub")
@@ -27,15 +28,39 @@ def _snapshot_dirs(repo_id: str) -> list[Path]:
     return [Path(HF_CACHE_DIR) / slug, Path(HF_HOME_DIR) / slug]
 
 
-def _model_is_cached(repo_id: str) -> bool:
+def _cohere_snapshot_ready(path: Path) -> bool:
+    # Metadata arrives well before the weights. A partial download must
+    # remain retryable and must not appear in the model picker.
+    required = ("config.json", "tokenizer.json", "alignment_tokenizer/tokenizer.json")
+    if not all((path / name).is_file() for name in required):
+        return False
+    if (path / "model.safetensors").is_file():
+        return True
+    try:
+        index = json.loads((path / "model.safetensors.index.json").read_text())
+        shards = set(index["weight_map"].values())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    return bool(shards) and shards <= {p.name for p in path.glob("*.safetensors") if p.is_file()}
+
+
+def cached_snapshot(repo_id: str) -> Path | None:
+    entry = by_repo_id(repo_id)
     for base in _snapshot_dirs(repo_id):
         snaps = base / "snapshots"
         if not snaps.exists():
             continue
         for snap in snaps.iterdir():
-            if snap.is_dir() and any(snap.iterdir()):
-                return True
-    return False
+            if not snap.is_dir() or not any(snap.iterdir()):
+                continue
+            if entry and entry.engine == "cohere" and not _cohere_snapshot_ready(snap):
+                continue
+            return snap
+    return None
+
+
+def _model_is_cached(repo_id: str) -> bool:
+    return cached_snapshot(repo_id) is not None
 
 
 def is_downloaded(repo_id: str) -> bool:

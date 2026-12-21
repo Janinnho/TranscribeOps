@@ -264,7 +264,15 @@ def instance_status(row: dict) -> dict:
             import psutil
             p = psutil.Process(pid)
             cpu_pct = p.cpu_percent(interval=0.0)
-            rss_mb = round(p.memory_info().rss / (1024 * 1024), 1)
+            rss = p.memory_info().rss
+            # Cohere keeps model weights in a dedicated Python child.
+            if row["engine"] == "cohere":
+                for child in p.children():
+                    try:
+                        rss += child.memory_info().rss
+                    except psutil.NoSuchProcess:
+                        pass
+            rss_mb = round(rss / (1024 * 1024), 1)
         except Exception:
             pass
 

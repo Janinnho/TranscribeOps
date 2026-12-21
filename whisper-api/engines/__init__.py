@@ -1,13 +1,15 @@
-from .base import Engine, TranscriptionResult, EngineUnavailable, EngineBusy
+from .base import Engine, TranscriptionResult, EngineUnavailable, EngineBusy, InvalidTranscriptionRequest
 from .whisperx_engine import WhisperXEngine
 from .nemo_engine import NeMoEngine
 from .parakeet_onnx_engine import ParakeetOnnxEngine
+from .cohere_engine import CohereEngine
 
 
 _REGISTRY = {
     "whisperx": WhisperXEngine,
     "nemo": NeMoEngine,
     "parakeet_onnx": ParakeetOnnxEngine,
+    "cohere": CohereEngine,
 }
 
 

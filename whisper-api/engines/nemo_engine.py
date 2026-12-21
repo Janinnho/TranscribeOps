@@ -111,7 +111,7 @@ _CHUNK_SECS = float(os.environ.get("NEMO_CHUNK_SECS", "300"))
 _CHUNK_OVERLAP_SECS = float(os.environ.get("NEMO_CHUNK_OVERLAP_SECS", "5"))
 
 _WORD_BOUNDARY = "▁"  # SentencePiece marker for "starts new word"
-_SENTENCE_END = (".", "?", "!")
+_SENTENCE_END = (".", "?", "!", "。", "？", "！", "؟")
 
 
 def _words_from_hypothesis(hyp, tokenizer, frame_time_s: float) -> list[dict]:
@@ -205,7 +205,7 @@ def _diarize_words(words: list[dict], diarize_df) -> None:
         w["speaker"] = speakers[best_idx]
 
 
-def _segments_from_words(words: list[dict], with_speaker: bool) -> list[dict]:
+def _segments_from_words(words: list[dict], with_speaker: bool, *, separator: str = " ") -> list[dict]:
     """Group consecutive words into segments. Cut on sentence-ending
     punctuation, plus on speaker change when diarized."""
     segments: list[dict] = []
@@ -222,7 +222,7 @@ def _segments_from_words(words: list[dict], with_speaker: bool) -> list[dict]:
             "id": len(segments),
             "start": round(bucket[0]["start"], 2),
             "end": round(bucket[-1]["end"], 2),
-            "text": " ".join(w["word"] for w in bucket).strip(),
+            "text": separator.join(w["word"] for w in bucket).strip(),
             "words": [
                 {"word": w["word"], "start": round(w["start"], 2), "end": round(w["end"], 2)}
                 for w in bucket

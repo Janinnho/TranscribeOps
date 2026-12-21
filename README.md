@@ -39,7 +39,7 @@ TranscribeOps consists of two **independent** components that can be run separat
 ```
 ┌──────────────────────────┐         ┌────────────────────────────┐
 │      TranscribeOps       │ ──HTTP──▶  TranscribeOps Model API   │
-│  (Web app, Flask+Celery) │         │ (WhisperX / NeMo / ONNX)  │
+│  (Web app, Flask+Celery) │         │ WhisperX, Parakeet, Cohere │
 │                          │         │  OpenAI-compatible         │
 └────────────┬─────────────┘         └────────────────────────────┘
              │
@@ -49,7 +49,7 @@ TranscribeOps consists of two **independent** components that can be run separat
 ```
 
 - **TranscribeOps** (`web-app/`) — The web application with UI, user management, and job queue. Talks to any OpenAI-compatible speech and text endpoints.
-- **TranscribeOps Model API** (`whisper-api/`) — Standalone, OpenAI-compatible Whisper server with an admin UI for managing multiple models/workers. Can also be used by other applications.
+- **TranscribeOps Model API** (`whisper-api/`) — Standalone, OpenAI-compatible transcription server. The admin UI manages WhisperX, NeMo, Parakeet ONNX and [Cohere Transcribe 2 (2B) and Nano (450M)](docs/en/whisper-api.md#cohere-transcribe-2-and-nano).
 
 ---
 
@@ -288,7 +288,7 @@ docker compose -f docker-compose.yml -f docker-compose.rocm.yml up -d --build
 ```
 
 Requires ROCm drivers on the host and membership in the `video`/`render`
-groups. Note that **only NeMo/Parakeet models run on AMD GPUs** — Whisper
+groups. **NeMo/Parakeet and Cohere** use PyTorch on AMD GPUs. Whisper
 models go through CTranslate2, which has no ROCm backend, and stay on the CPU.
 
 Full walkthrough — drivers, `HSA_OVERRIDE_GFX_VERSION`, verification and

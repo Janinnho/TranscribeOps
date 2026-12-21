@@ -1,6 +1,6 @@
 # TranscribeOps Model API (Whisper API Service)
 
-The Model API service is a standalone Flask server providing an **OpenAI-compatible** transcription API. It supports three engines — **WhisperX** (faster-whisper with word alignment), **NeMo** (NVIDIA Parakeet), and **Parakeet ONNX** (sherpa-onnx for Moondream Parakeet Ultra and Redux) — and can serve multiple models at once. Everything is managed through a built-in **admin UI** on port 8000.
+The standalone Flask server provides an **OpenAI-compatible** transcription API. Its **admin UI** on port 8000 lets you run WhisperX, NeMo, Parakeet ONNX and Cohere Transcribe 2 in parallel.
 
 ## Table of contents
 
@@ -23,7 +23,7 @@ The Model API service is a standalone Flask server providing an **OpenAI-compati
 | Property | Value |
 |----------|-------|
 | **Framework** | Flask + Gunicorn (main process), Werkzeug (instance workers) |
-| **Engines** | WhisperX (faster-whisper + alignment + diarization), NeMo (Parakeet TDT), Parakeet ONNX (sherpa-onnx, Ultra/Redux, CPU in the default image) |
+| **Engines** | WhisperX (faster-whisper + alignment + diarization), NeMo (Parakeet TDT), Parakeet ONNX (sherpa-onnx, Ultra/Redux, CPU in the default image), Cohere (Transcribe 2 / Nano) |
 | **API compatibility** | OpenAI Whisper API (`/v1/audio/transcriptions`) |
 | **External port** | 8000 — single entry point for the API **and** the admin UI |
 | **Admin UI** | `http://<host>:8000/admin` |
@@ -63,7 +63,7 @@ Sleeping instances (see [RAM unloading](#timeout-and-ram-unloading)) are started
 
 Available at `http://<host>:8000/admin` (password: `ADMIN_PASSWORD`). Three areas:
 
-1. **Models** — curated download catalog (Whisper sizes, NeMo Parakeet variants, Parakeet Primeline, and Moondream Parakeet Ultra / Redux on the Parakeet ONNX engine). Custom **HuggingFace repos** can be added by `repo_id`; NeMo models also work as bare `.nemo` checkpoint files (community fine-tunes). Ultra and Redux must be the sherpa-onnx bundles from the catalog (encoder/decoder/joiner + `tokens.txt`), not the Photon/safetensors repos.
+1. **Models** — curated download catalog (Whisper sizes, Cohere Transcribe 2 and Nano, NeMo Parakeet variants, Parakeet Primeline, and Moondream Parakeet Ultra / Redux on the Parakeet ONNX engine). Custom **HuggingFace repos** can be added by `repo_id`; NeMo models also work as bare `.nemo` checkpoint files (community fine-tunes). Ultra and Redux must be the sherpa-onnx bundles from the catalog (encoder/decoder/joiner + `tokens.txt`), not the Photon/safetensors repos.
 2. **Instances** — create instances (name = API alias, engine, model, device, compute type, timeout, RAM unloading), start/stop them, change settings. The main engine appears as the first row and can be reconfigured here (triggers a reload; timeout/RAM-only changes do not).
 3. **API keys** — create and revoke bearer keys (stored hashed).
 
@@ -147,10 +147,24 @@ Both are configurable per model in the admin UI (instance settings or the main e
 | `parakeet-primeline` | NeMo | ~2.5 GB | **German-optimized** Parakeet fine-tune (CC-BY-4.0) |
 | `parakeet-ultra` | Parakeet ONNX | ~653 MB | Moondream **Parakeet Ultra** (CC-BY-4.0), sherpa-onnx int8. Stronger German/English than NVIDIA TDT 0.6B v3. 25 European languages. CPU in the default image. |
 | `parakeet-redux` | Parakeet ONNX | ~397 MB | Moondream **Parakeet Redux** (CC-BY-4.0). Photon weights are ~178 MB; the catalog downloads the sherpa-onnx CPU export. Same 25 languages. |
+| [`cohere-transcribe-2.0`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) | Cohere | ~4.3 GB | Cohere Transcribe 2 (2B, Apache 2.0) |
+| [`cohere-transcribe-2.0-nano`](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) | Cohere | ~912 MB | Cohere Transcribe 2 Nano (450M, Apache 2.0) |
 
 Parakeet ONNX ignores the compute-type field: the ONNX graphs are already quantized (Ultra int8, Redux ternary encoder). The default image uses the CPU build of sherpa-onnx. `device=cuda` or `mps` falls back to CPU and says so on `/health`, unless the wheel was built with `-DSHERPA_ONNX_ENABLE_GPU=ON` (it is not, in this image). Diarization still uses pyannote when the request asks for it and `HF_TOKEN` is set; word timestamps come from sherpa. Long files are cut into 30 s windows with 2 s overlap (`PARAKEET_ONNX_CHUNK_SECS`, `PARAKEET_ONNX_CHUNK_OVERLAP_SECS`), not NeMo's 300 s slices.
 
 Alignment models (wav2vec2 for en/fr/de/es/it) are baked into the image; pyannote diarization is fetched automatically on first start given an `HF_TOKEN`. All models and the admin database live in the volume under `/root/.cache` and survive container restarts.
+
+### Cohere Transcribe 2 and Nano
+
+1. Rebuild the service after updating with `docker compose up -d --build whisper`. Download the desired Cohere model under **Admin → Models**.
+2. Under **Instances**, edit the main engine or create an instance using **Cohere Transcribe 2 / Nano**. Choose Nano if memory is limited. The CPU uses `float32`. GPUs support `float16` and `float32`. WhisperX integer settings map to `float32` on CPU and `float16` on GPU. Check `/health` for the effective precision.
+3. For an instance named `cohere-nano`, pass `model=cohere-nano` to `/v1/audio/transcriptions`. The main engine remains available as `model=whisper-1`.
+
+Both models support `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi` and `zh`. Specify the language for short clips when possible, for example `language=en`. If omitted, Cohere detects the language without reporting the code, so the API returns `auto`.
+
+Use `response_format=verbose_json` for native word timestamps or token timestamps for Chinese and Japanese. The engine splits long recordings at quiet points into clips of up to 35 seconds and processes up to `WHISPER_BATCH_SIZE` clips at once. Reduce this value if memory is limited. Dictionary corrections (`prompt`) and optional speaker diarization (`diarize=true`, pyannote with `HF_TOKEN`) work as with Parakeet.
+
+The `cohere` engine loads the official checkpoints from the shared Hugging Face cache. The Docker image runs Transformers 5 in a dedicated Python process and reuses the existing PyTorch installation. Outside Docker, create a separate environment with `torch==2.8.0`, `torchaudio==2.8.0` and the packages in `whisper-api/requirements-cohere.txt`, then point `COHERE_PYTHON` to its Python executable.
 
 ---
 

@@ -5,22 +5,11 @@ symlinks, and the admin API must refuse while an instance still uses it.
 """
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-
-# admin.api imports the engine registry, which pulls Whisper/NeMo. The delete
-# path never calls an engine, so a stub is enough to load the blueprint.
-if "engines" not in sys.modules:
-    _engines = types.ModuleType("engines")
-    _engines.EngineBusy = type("EngineBusy", (Exception,), {})
-    _engines.EngineUnavailable = type("EngineUnavailable", (Exception,), {})
-    _engines.available_engines = lambda: ["whisperx", "nemo", "parakeet_onnx"]
-    _engines.get_engine = lambda name: None
-    sys.modules["engines"] = _engines
 
 from admin import create_admin_blueprint, db as admin_db
 from admin import downloads

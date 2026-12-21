@@ -227,6 +227,7 @@ class _EngineProxy:
                 # What the engine actually ended up on — differs from
                 # config["device"] for "auto" and for a GPU->CPU fallback.
                 "resolved_device": self._real.device if self._real else None,
+                "resolved_compute_type": self._real.compute_type if self._real else None,
                 "device_note": self._real.device_note if self._real else None,
             }
 

@@ -5,6 +5,10 @@ from typing import Optional, Callable
 from hardware import resolve_device
 
 
+class InvalidTranscriptionRequest(ValueError):
+    """Request parameter rejected by the engine. Safe to show to API clients."""
+
+
 class EngineUnavailable(RuntimeError):
     """Engine is temporarily unavailable (e.g. mid-reload).
 
