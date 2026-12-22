@@ -255,6 +255,21 @@ class Group(db.Model):
     auto_speaker_model = db.relationship('TextModel', foreign_keys=[auto_speaker_model_id])
 
 
+TRANSCRIPT_MODES = ('verbatim', 'clean')
+
+
+def resolve_transcript_mode(model, requested):
+    """Resolve at submission time so queued requests keep their original mode."""
+    if not model or model.provider != 'whisper_local' or not model.supports_transcript_mode:
+        if requested is not None:
+            raise ValueError("Transcript mode is disabled for this model")
+        return None
+    mode = requested.strip().lower() if requested is not None else model.default_transcript_mode or 'verbatim'
+    if mode not in TRANSCRIPT_MODES:
+        raise ValueError("Invalid transcript mode")
+    return mode
+
+
 class SpeechModel(db.Model):
     __tablename__ = 'speech_models'
     id = db.Column(db.Integer, primary_key=True)
@@ -268,6 +283,8 @@ class SpeechModel(db.Model):
     azure_api_version = db.Column(db.String(50))
     speaker_mode = db.Column(db.String(10), default='single')
     supports_prompt = db.Column(db.Boolean, default=True)
+    supports_transcript_mode = db.Column(db.Boolean, nullable=False, default=False)
+    default_transcript_mode = db.Column(db.String(10), nullable=False, default='verbatim')
     supports_timestamps = db.Column(db.Boolean, default=True)
     supports_diarize = db.Column(db.Boolean, default=False)
     max_file_size_mb = db.Column(db.Integer, default=0)  # 0 = no limit; split audio if exceeded
@@ -313,6 +330,7 @@ class Job(db.Model):
     speech_model_id = db.Column(db.Integer, db.ForeignKey('speech_models.id'))
     text_model_id = db.Column(db.Integer, db.ForeignKey('text_models.id'))
     language = db.Column(db.String(10))
+    transcript_mode = db.Column(db.String(10))
     multi_speaker = db.Column(db.Boolean, default=False)
     input_text = db.Column(db.Text)
     result_text = db.Column(db.Text)
@@ -348,6 +366,7 @@ class Meeting(db.Model):
     speech_model_id = db.Column(db.Integer, db.ForeignKey('speech_models.id'))
     text_model_id = db.Column(db.Integer, db.ForeignKey('text_models.id'))
     language = db.Column(db.String(10))
+    transcript_mode = db.Column(db.String(10))
     result_text = db.Column(db.Text)
     diarized_segments = db.Column(db.Text)
     summary_text = db.Column(db.Text)
@@ -378,6 +397,7 @@ class Dictation(db.Model):
     file_path = db.Column(db.String(500))
     speech_model_id = db.Column(db.Integer, db.ForeignKey('speech_models.id'))
     language = db.Column(db.String(10))
+    transcript_mode = db.Column(db.String(10))
     result_text = db.Column(db.Text)
     diarized_segments = db.Column(db.Text)
     error_message = db.Column(db.Text)

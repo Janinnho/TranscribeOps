@@ -34,6 +34,28 @@ document.addEventListener('DOMContentLoaded', () => {
 // Track previous job states for auto-display on completion
 let _prevJobStates = {};
 
+// A single hidden model still determines the mode on meeting and dictation pages.
+function updateTranscriptMode() {
+    const mode = document.getElementById('transcriptMode');
+    const selected = document.getElementById('speechModel')?.selectedOptions[0];
+    const value = selected?.dataset.transcriptMode;
+    mode.disabled = !value;
+    document.getElementById('transcriptModeGroup').classList.toggle('d-none', !value);
+    mode.value = value || 'verbatim';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const model = document.getElementById('speechModel');
+    if (!model || !document.getElementById('transcriptMode')) return;
+    model.addEventListener('change', updateTranscriptMode);
+    updateTranscriptMode();
+});
+
+function appendTranscriptMode(formData) {
+    const mode = document.getElementById('transcriptMode');
+    if (mode && !mode.disabled) formData.append('transcript_mode', mode.value);
+}
+
 // File upload initialization
 function initUpload(formId, fileInputId, dropZoneId, selectedFileId, fileNameId, fileSizeId,
                     removeFileId, uploadBtnId, progressId, jobType) {
@@ -108,6 +130,7 @@ function initUpload(formId, fileInputId, dropZoneId, selectedFileId, fileNameId,
         if (speechModel) formData.append('speech_model_id', speechModel.value);
         const language = document.getElementById('language');
         if (language) formData.append('language', language.value);
+        appendTranscriptMode(formData);
         const multiSpeaker = document.getElementById('multiSpeaker');
         if (multiSpeaker) formData.append('multi_speaker', multiSpeaker.value);
         const saveAudio = document.getElementById('saveAudio');

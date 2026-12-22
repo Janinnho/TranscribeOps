@@ -63,6 +63,7 @@
   -F file=@aufnahme.mp3 \
   -F model="{{ speech_models[0].name if speech_models else 'Local Whisper' }}"</code></pre>
                 <ul class="small text-muted mb-2">
+                    <li><code>transcript_mode</code> — <code>verbatim</code> / <code>clean</code> {{ _('(optional for enabled models, otherwise omit)') }}</li>
                     <li><code>language</code> — {{ _('optional, e.g. "de"') }}</li>
                     <li><code>prompt</code> — {{ _('optional, additional spellings (comma-separated); merged with your dictionary') }}</li>
                     <li><code>response_format</code> — <code>json</code> ({{ _('default') }}), <code>verbose_json</code> ({{ _('with segments/speakers') }}), <code>text</code></li>
@@ -85,7 +86,11 @@
                         <tbody>
                         {% for m in speech_models %}
                         <tr>
-                            <td><code>{{ m.name }}</code></td>
+                            <td><code>{{ m.name }}</code>
+                                {% if m.supports_transcript_mode %}
+                                <small class="d-block text-muted">{{ _('Default transcript mode') }} · <code>{{ m.default_transcript_mode }}</code></small>
+                                {% endif %}
+                            </td>
                             <td class="text-muted small">{{ m.provider }}</td>
                             <td>{% if m.supports_prompt %}<i class="bi bi-check text-success"></i>{% else %}<i class="bi bi-x text-muted"></i>{% endif %}</td>
                             <td>{% if m.supports_diarize %}<i class="bi bi-check text-success"></i>{% else %}<i class="bi bi-x text-muted"></i>{% endif %}</td>

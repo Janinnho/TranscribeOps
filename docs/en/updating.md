@@ -6,6 +6,14 @@ Database migrations run automatically on app start — both for the web app (`_a
 
 ---
 
+## Release notes 1.6.1
+
+Cohere Transcribe 2 and Nano now support Verbatim (`verbatim`) and Clean (`clean`) in the web app and [both APIs](api-reference.md#transcript-mode).
+
+Update the Model API, web app and worker together. The web app adds the model settings and per-job mode columns automatically on startup. Existing models keep their previous behavior. Enable the selector for each Cohere entry under **Admin → Speech Models → Transcript mode**.
+
+---
+
 ## Release notes 1.5.1
 
 Patch release. No database migration.

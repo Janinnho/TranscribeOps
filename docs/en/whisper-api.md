@@ -80,6 +80,7 @@ Available at `http://<host>:8000/admin` (password: `ADMIN_PASSWORD`). Three area
 | `file` | File | Yes | Audio file (any ffmpeg-readable format) | — |
 | `model` | String | No | Model alias, see [routing](#model-routing-via-the-model-parameter) | `whisper-1` |
 | `language` | String | No | Language code (ISO 639-1), e.g. `de` | auto-detect |
+| `transcript_mode` | String | No | Cohere Transcribe 2 and Nano only. `verbatim` keeps fillers and repetitions, `clean` removes them. | `verbatim` |
 | `prompt` | String | No | Dictionary + replacement rules, see [below](#dictionary-and-replacement-rules-prompt) | — |
 | `response_format` | String | No | `json`, `verbose_json`, `text`, `srt`, `vtt` | `json` |
 | `diarize` | Bool | No | Speaker diarization (requires `HF_TOKEN`) | `false` |
@@ -159,6 +160,8 @@ Alignment models (wav2vec2 for en/fr/de/es/it) are baked into the image; pyannot
 1. Rebuild the service after updating with `docker compose up -d --build whisper`. Download the desired Cohere model under **Admin → Models**.
 2. Under **Instances**, edit the main engine or create an instance using **Cohere Transcribe 2 / Nano**. Choose Nano if memory is limited. The CPU uses `float32`. GPUs support `float16` and `float32`. WhisperX integer settings map to `float32` on CPU and `float16` on GPU. Check `/health` for the effective precision.
 3. For an instance named `cohere-nano`, pass `model=cohere-nano` to `/v1/audio/transcriptions`. The main engine remains available as `model=whisper-1`.
+
+See the [examples for both APIs](api-reference.md#transcript-mode) to select a mode per request. Omit this field for other engines. Invalid or unsupported modes return HTTP 400.
 
 Both models support `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi` and `zh`. Specify the language for short clips when possible, for example `language=en`. If omitted, Cohere detects the language without reporting the code, so the API returns `auto`.
 

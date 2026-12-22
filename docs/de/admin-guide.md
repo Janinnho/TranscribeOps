@@ -165,6 +165,10 @@ Wenn eine Gruppe als **Standardgruppe** markiert ist, werden neue SSO-Benutzer a
 | **Unterstützt Prompt** | Wörterbuch-Einträge als Prompt übergeben |
 | **Unterstützt Zeitstempel** | Segment-Zeitstempel im Ergebnis (verbose_json) |
 | **Unterstützt Sprechertrennung** | Diarization (Sprechererkennung) |
+| **Transkriptionsmodus** | Aktiviert die Auswahl „Wortgetreu“ oder „Bereinigt“ für Cohere Transcribe 2 und Nano am lokalen Whisper-Server. |
+| **Standardmodus für Transkriptionen** | Vorgabe für Uploads, Meetings, Diktate und die [Web-App-API](api-reference.md#transkriptionsmodus). Eine Auswahl pro Auftrag hat Vorrang. |
+
+Für Clients ohne zusätzliche Formularfelder kannst du zwei Sprachmodelle mit unterschiedlichen internen Namen anlegen. Verwende dieselbe Endpunkt-URL und Modell-ID, aber unterschiedliche Standardmodi. Beide Einträge nutzen dieselbe Backend-Instanz.
 
 ### Sprecher-Modus
 

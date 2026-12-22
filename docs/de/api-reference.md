@@ -1,9 +1,10 @@
 # API-Referenz
 
-Alle API-Endpunkte sind unter dem Präfix `/api` erreichbar und erfordern eine authentifizierte Session (`@login_required`). Antworten erfolgen im JSON-Format.
+Die Web-App bietet eine OpenAI-kompatible API unter `/v1` und die sitzungsbasierte Browser-API unter `/api`.
 
 ## Inhaltsverzeichnis
 
+- [Transkriptionsmodus](#transkriptionsmodus)
 - [Authentifizierung](#authentifizierung)
 - [Datei-Upload](#datei-upload)
 - [Transkriptions-Jobs](#transkriptions-jobs)
@@ -16,9 +17,37 @@ Alle API-Endpunkte sind unter dem Präfix `/api` erreichbar und erfordern eine a
 
 ---
 
+## Transkriptionsmodus
+
+Seit 1.6.1 akzeptieren beide APIs das optionale Formularfeld `transcript_mode` für Cohere Transcribe 2 und Nano. `verbatim` erhält Füllwörter und Wiederholungen, `clean` lässt sie beim Transkribieren möglichst weg.
+
+**Web-App** (Standardport 5000) – Aktiviere den Modus unter [Admin → Sprachmodelle](admin-guide.md#fähigkeiten). Verwende deinen persönlichen API-Key und den internen Modellnamen aus `GET /v1/models`.
+
+```bash
+curl http://localhost:5000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $API_KEY" \
+  -F "file=@meeting.wav" -F "model=Cohere Nano" \
+  -F "language=de" -F "transcript_mode=clean"
+```
+
+**[Modell-API](whisper-api.md)** (Standardport 8000) – Verwende den Backend-Key und den Instanznamen oder `whisper-1` für die Haupt-Engine.
+
+```bash
+curl http://localhost:8000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $WHISPER_API_KEY" \
+  -F "file=@meeting.wav" -F "model=cohere-nano" \
+  -F "language=de" -F "transcript_mode=clean"
+```
+
+Im OpenAI-Python-SDK kannst du `extra_body={"transcript_mode": "clean"}` an `client.audio.transcriptions.create(...)` übergeben. Ersetze die Modellnamen in den Beispielen durch deine eigenen.
+
+Eine explizite Angabe überschreibt den Standard des Sprachmodells in der Web-App. Die Modell-API selbst verwendet ohne Angabe `verbatim`. Der Modus gilt auch bei `async=true` für alle Teilstücke. Ein ungültiger Wert oder ein nicht unterstütztes Modell führt zu HTTP 400.
+
+---
+
 ## Authentifizierung
 
-Alle API-Endpunkte verwenden Session-basierte Authentifizierung (Flask-Login). Ein gültiger Session-Cookie ist erforderlich. Dieser wird automatisch beim Login über `/login` oder `/manuell-login` gesetzt.
+Die Endpunkte unter `/api` verwenden Session-basierte Authentifizierung (Flask-Login). Ein gültiger Session-Cookie ist erforderlich. Dieser wird automatisch beim Login über `/login` oder `/manuell-login` gesetzt.
 
 ### Login-Routes
 
@@ -45,6 +74,7 @@ Lädt eine Audiodatei hoch und startet die Transkription.
 |-----------|-----|---------|-------------|
 | `file` | File | Ja | Audiodatei |
 | `job_type` | String | Nein | `transcription` (Standard) oder `meeting` |
+| `transcript_mode` | String | Nein | `verbatim` oder `clean` bei aktivierter Modusauswahl |
 | `speech_model_id` | Integer | Nein | ID des Sprachmodells |
 | `language` | String | Nein | Sprach-Code (z.B. `de`, `en`) |
 | `multi_speaker` | String | Nein | `true` für Mehrsprecher-Modus |
@@ -77,6 +107,7 @@ Lädt eine Browser-Aufnahme (WebM) hoch und startet die Verarbeitung.
 |-----------|-----|---------|-------------|
 | `audio` | File | Ja | Audio-Aufnahme (WebM) |
 | `job_type` | String | Nein | `dictation` (Standard) oder `meeting` |
+| `transcript_mode` | String | Nein | `verbatim` oder `clean` bei aktivierter Modusauswahl |
 | `speech_model_id` | Integer | Nein | ID des Sprachmodells |
 | `language` | String | Nein | Sprach-Code |
 | `save_audio` | String | Nein | `1` für Audio-Archivierung |

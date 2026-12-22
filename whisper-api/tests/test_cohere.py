@@ -2,6 +2,7 @@
 import io
 import json
 import sys
+import time
 import wave
 from contextlib import nullcontext
 from pathlib import Path
@@ -127,8 +128,8 @@ def test_runtime_batches_resume_at_quiet_boundary(tmp_path, monkeypatch):
     clips = []
     model = Mock()
 
-    def prepare(audio, language):
-        assert language == "de"
+    def prepare(audio, language, transcript_mode):
+        assert language == "de" and transcript_mode == "clean"
         clips.extend(audio)
         inputs = Mock()
         inputs.to.return_value = {"attention_mask": "mask", "audio_chunk_index": list(range(len(audio)))}
@@ -138,7 +139,7 @@ def test_runtime_batches_resume_at_quiet_boundary(tmp_path, monkeypatch):
     processor.align_word_timestamps.side_effect = lambda *args, **kw: [
         {"alignment_error": None} for _ in kw["audio_chunk_index"]
     ]
-    batches = list(cohere_runtime.transcribe(processor, model, str(path), "de", 2))
+    batches = list(cohere_runtime.transcribe(processor, model, str(path), "de", 2, transcript_mode="clean"))
     assert [batch["progress"] for batch in batches] == [0.7, 1]
     assert [r["start"] for b in batches for r in b["rows"]] == [0, 0.875, 1.75]
     assert batches[-1]["rows"][0]["end"] == 2.5
@@ -171,7 +172,7 @@ def test_protocol_reuses_process_and_offsets_native_word_times(tmp_path):
          patch("engines.cohere_engine._to_mono_wav", return_value=("audio.wav", False)), \
          patch("subprocess.Popen", return_value=proc) as popen:
         engine.load()
-        result = engine.transcribe("file.mp3", language="de-DE", prompt="Morgen=Abend",
+        result = engine.transcribe("file.mp3", language="de-DE", prompt="Morgen=Abend", transcript_mode="clean",
                                    progress_cb=lambda p, step: events.append(p))
         assert result.text == "Guten Abend. Hallo Welt!"
         assert result.language == "de"
@@ -184,7 +185,8 @@ def test_protocol_reuses_process_and_offsets_native_word_times(tmp_path):
         assert popen.call_count == 1
         config, req1, req2 = map(json.loads, proc.stdin.getvalue().splitlines())
         assert config == {"snapshot": str(tmp_path), "device": "cpu", "dtype": "float32"}
-        assert req1 == {"path": "audio.wav", "language": "de", "batch_size": 2}
+        assert req1 == {"path": "audio.wav", "language": "de", "batch_size": 2, "transcript_mode": "clean"}
+        assert req2["transcript_mode"] == "verbatim"
         assert req2["language"] is None
         engine._close()
         assert proc.stdin.closed and proc.stdout.closed
@@ -241,3 +243,46 @@ def test_health_language_validation_and_cjk(monkeypatch):
     assert data["text"] == "你好。世界" and data["language"] == "auto"
     assert data["segments"][0]["text"] == "你好。"
     assert data["segments"][0]["words"][-1]["word"] == "好。"
+
+
+@pytest.mark.parametrize("model", MODELS)
+@pytest.mark.parametrize("mode,async_mode,timeout", [(None, False, 0), ("clean", False, 5),
+                                                     ("verbatim", True, 0), ("clean", True, 0)])
+def test_api_transcript_mode(monkeypatch, model, mode, async_mode, timeout):
+    engine = CohereEngine(model, "cpu", "float32")
+    monkeypatch.setattr("engines.cohere_engine._to_mono_wav", lambda path: (path, False))
+    recognize = Mock(return_value=[])
+    monkeypatch.setattr(engine, "_recognize", recognize)
+    app = Flask(__name__)
+    register_routes(app, engine, lambda: True, timeout_fn=lambda: timeout)
+    client = app.test_client()
+    data = {"file": (io.BytesIO(b"audio"), "test.wav"), "async": str(async_mode)}
+    if mode is not None:
+        data["transcript_mode"] = mode
+    url = "/v1/audio/transcriptions"
+    result = client.post(url, data=data)
+    if async_mode:
+        assert result.status_code == 202
+        task_url = f"{url}/{result.json['task_id']}"
+        for _ in range(100):
+            status = client.get(task_url).json["status"]
+            if status != "processing":
+                break
+            time.sleep(0.01)
+        assert status == "completed"
+    else:
+        assert result.status_code == 200
+    assert recognize.call_args.args[-1] == (mode or "verbatim")
+
+
+@pytest.mark.parametrize("engine,mode", [(_engine(), "summary"), (_engine(), ""),
+                                          (get_engine("parakeet_onnx")("parakeet-ultra", "cpu", "int8"), "clean")])
+def test_bad_transcript_mode_rejected_before_enqueue(engine, mode):
+    app = Flask(__name__)
+    register_routes(app, engine, lambda: True)
+    res = app.test_client().post("/v1/audio/transcriptions", data={
+        "file": (io.BytesIO(b"audio"), "test.wav"), "async": "true", "transcript_mode": mode,
+    })
+    assert res.status_code == 400
+    assert res.json["error"]["type"] == "invalid_request"
+    assert "transcript_mode" in res.json["error"]["message"]

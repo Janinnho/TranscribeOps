@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_transcript_mode.html" as transcript %}
 {% block title %}{{ _('Meeting') }} - TranscribeOps{% endblock %}
 {% block page_title %}{{ _('Meeting') }}{% endblock %}
 {% block content %}
@@ -9,20 +10,18 @@
             <div class="card-body p-4">
                 <h5 class="card-title mb-4"><i class="bi bi-camera-video me-2"></i>{{ _('Record meeting') }}</h5>
 
-                <div class="row g-3 mb-4">
+                <div class="speech-options d-flex gap-3 flex-wrap mb-4">
                     {% if not (hide_single_model and speech_models|length <= 1) %}
-                    <div class="col-md-4">
+                    <div>
                         <label class="form-label">{{ _('Model') }}</label>
                         <select class="form-select" id="speechModel" onchange="updateUploadLimits()">
-                            {% for m in speech_models %}
-                            <option value="{{ m.id }}">{{ m.display_name }}</option>
-                            {% endfor %}
+                            {{ transcript.model_options(speech_models) }}
                         </select>
                     </div>
                     {% else %}
-                    <select class="d-none" id="speechModel">{% for m in speech_models %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}</select>
+                    <select class="d-none" id="speechModel">{{ transcript.model_options(speech_models) }}</select>
                     {% endif %}
-                    <div class="{{ 'col-md-4' if not (hide_single_model and speech_models|length <= 1) else 'col-md-6' }}">
+                    <div>
                         <label class="form-label">{{ _('Language (optional)') }}</label>
                         <select class="form-select" id="language">
                             <option value="" {{ 'selected' if not default_language }}>{{ _('Automatic') }}</option>
@@ -32,7 +31,7 @@
                             <option value="es" {{ 'selected' if default_language == 'es' }}>{{ _('Spanish') }}</option>
                         </select>
                     </div>
-                    <div class="{{ 'col-md-4' if not (hide_single_model and speech_models|length <= 1) else 'col-md-6' }}">
+                    <div>
                         <label class="form-label">{{ _('Audio source') }}</label>
                         <select class="form-select" id="audioSource" onchange="updateAudioSourceHint()">
                             <option value="mic">{{ _('Microphone') }}</option>
@@ -41,6 +40,7 @@
                         </select>
                         <small class="text-muted d-none" id="audioSourceHint">{{ _('Desktop audio works best in Chrome/Edge.') }}</small>
                     </div>
+                    {{ transcript.selector() }}
                 </div>
 
                 <!-- Mic recording -->
@@ -281,6 +281,7 @@ async function uploadRecording(blob) {
     formData.append('job_type', 'meeting');
     formData.append('speech_model_id', document.getElementById('speechModel').value);
     formData.append('language', document.getElementById('language').value);
+    appendTranscriptMode(formData);
     formData.append('multi_speaker', 'true');
     const saveAudioEl = document.getElementById('saveAudio');
     if (saveAudioEl) formData.append('save_audio', saveAudioEl.checked ? '1' : '0');
@@ -292,6 +293,10 @@ async function uploadRecording(blob) {
     const data = await resp.json();
     document.getElementById('recordStatus').textContent = window.tr('Click to start recording');
     document.getElementById('recordTimer').classList.add('d-none');
+    if (!resp.ok) {
+        alert(data.error || window.tr('An error occurred.'));
+        return;
+    }
     loadJobs('/api/meetings', '/api/meeting', '/meeting-job');
 }
 

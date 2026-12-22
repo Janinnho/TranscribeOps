@@ -102,6 +102,7 @@ def _prepare_row(row: dict, dictionary: list) -> tuple[str, list[dict], str]:
 
 class CohereEngine(Engine):
     name = "cohere"
+    transcript_modes = ("verbatim", "clean")
     supports_alignment = True
     supports_diarization = True
 
@@ -149,12 +150,13 @@ class CohereEngine(Engine):
             self._close()
             raise
 
-    def _recognize(self, path, language, progress) -> list[dict]:
+    def _recognize(self, path, language, progress, transcript_mode) -> list[dict]:
         self.load()
         # transcription_core serializes calls per engine. If a reply is
         # interrupted, discard this pipe before accepting another request.
         try:
-            self._send({"path": path, "language": language, "batch_size": max(1, self.batch_size)})
+            self._send({"path": path, "language": language, "transcript_mode": transcript_mode,
+                        "batch_size": max(1, self.batch_size)})
             rows = []
             while True:
                 message = self._receive()
@@ -184,13 +186,15 @@ class CohereEngine(Engine):
             return False
 
     def transcribe(self, audio_path, language=None, enable_diarize=False, prompt=None,
-                   progress_cb=None) -> TranscriptionResult:
+                   progress_cb=None, *, transcript_mode="verbatim") -> TranscriptionResult:
+        if transcript_mode not in self.transcript_modes:
+            raise InvalidTranscriptionRequest("transcript_mode must be 'verbatim' or 'clean'.")
         language = _language(language)
         progress = progress_cb or (lambda percent, step: None)
         progress(5, "transcribe")
         path, temporary = _to_mono_wav(audio_path)
         try:
-            rows = self._recognize(path, language, progress)
+            rows = self._recognize(path, language, progress, transcript_mode)
             progress(75, "postprocess")
             dictionary = parse_prompt(prompt)
             prepared = [_prepare_row(row, dictionary) for row in rows]

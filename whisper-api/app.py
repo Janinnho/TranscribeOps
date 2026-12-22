@@ -11,7 +11,7 @@ import time
 from flask import Flask, request, jsonify, session, redirect, url_for
 from flask_babel import Babel
 
-from engines import get_engine, available_engines, EngineUnavailable, EngineBusy
+from engines import get_engine, available_engines, EngineUnavailable, EngineBusy, InvalidTranscriptionRequest
 from router import InstanceRouter
 from transcription_core import register_routes
 from admin import create_admin_blueprint
@@ -268,6 +268,12 @@ class _EngineProxy:
     def supports_diarization(self) -> bool:
         return bool(self._real.supports_diarization) if self._real else False
 
+    @property
+    def transcript_modes(self) -> tuple[str, ...]:
+        # A sleeping engine still accepts requests before the on-demand reload.
+        name = self.name
+        return get_engine(name).transcript_modes if name in available_engines() else ()
+
     def transcribe(self, *args, **kwargs):
         with self._lock:
             real = self._real
@@ -289,6 +295,9 @@ class _EngineProxy:
                 "Main-Engine nicht geladen "
                 "(letzter Reload fehlgeschlagen oder Konfiguration ungültig)."
             )
+        # An admin may have changed the engine while this request was queued.
+        if "transcript_mode" in kwargs and kwargs["transcript_mode"] not in real.transcript_modes:
+            raise InvalidTranscriptionRequest("This model does not support the requested transcript_mode.")
         return real.transcribe(*args, **kwargs)
 
 

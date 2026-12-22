@@ -10,7 +10,7 @@
     <link href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
     <script>window.I18N = {{ client_i18n | tojson }}; window.tr = function(k, vars){ var s = (window.I18N && window.I18N[k]) || k; if(vars){ Object.keys(vars).forEach(function(v){ s = s.replace('{'+v+'}', vars[v]); }); } return s; };</script>
     {% if current_user.is_authenticated and current_user.theme == 'auto' %}
     <script>
@@ -143,7 +143,7 @@
 
     <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='vendor/marked/marked.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}?v=4"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v={{ app_version }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

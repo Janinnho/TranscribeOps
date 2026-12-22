@@ -44,6 +44,12 @@
     min-height: 56px;
 }
 
+/* Let the selectors wrap within the upload card, independently of screen width. */
+.speech-options > div {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
 /* Upload zone */
 .upload-zone {
     cursor: pointer;
