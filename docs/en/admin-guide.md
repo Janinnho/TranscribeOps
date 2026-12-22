@@ -165,6 +165,10 @@ If a group is marked as the **default group**, new SSO users are automatically a
 | **Supports prompt** | Pass dictionary entries as prompt |
 | **Supports timestamps** | Segment timestamps in the result (verbose_json) |
 | **Supports speaker separation** | Diarization (speaker recognition) |
+| **Transcript mode** | Enables the Verbatim or Clean selector for Cohere Transcribe 2 and Nano on the local Whisper server. |
+| **Default transcript mode** | Default for uploads, meetings, dictations and the [web app API](api-reference.md#transcript-mode). A per-request selection takes precedence. |
+
+For clients that cannot send custom form fields, create two speech models with different internal names. Use the same endpoint URL and model ID with different default modes. The two entries share a single backend instance.
 
 ### Speaker Mode
 

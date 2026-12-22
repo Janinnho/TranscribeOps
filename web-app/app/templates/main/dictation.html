@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_transcript_mode.html" as transcript %}
 {% block title %}{{ _('Dictation') }} - TranscribeOps{% endblock %}
 {% block page_title %}{{ _('Dictation') }}{% endblock %}
 {% block content %}
@@ -6,18 +7,16 @@
     <div class="mx-auto" style="max-width: 820px;">
 
         <!-- Model + Language (compact inline) -->
-        <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
             {% if not (hide_single_model and speech_models|length <= 1) %}
             <div class="d-flex align-items-center gap-2">
                 <label class="form-label mb-0 text-nowrap fw-medium"><i class="bi bi-cpu me-1"></i>{{ _('Model:') }}</label>
                 <select class="form-select form-select-sm" id="speechModel" style="max-width: 260px;">
-                    {% for m in speech_models %}
-                    <option value="{{ m.id }}">{{ m.display_name }}</option>
-                    {% endfor %}
+                    {{ transcript.model_options(speech_models) }}
                 </select>
             </div>
             {% else %}
-            <select class="d-none" id="speechModel">{% for m in speech_models %}<option value="{{ m.id }}">{{ m.display_name }}</option>{% endfor %}</select>
+            <select class="d-none" id="speechModel">{{ transcript.model_options(speech_models) }}</select>
             {% endif %}
             <div class="d-flex align-items-center gap-2">
                 <label class="form-label mb-0 text-nowrap fw-medium"><i class="bi bi-globe me-1"></i>{{ _('Language:') }}</label>
@@ -27,6 +26,7 @@
                     <option value="en" {{ 'selected' if default_language == 'en' }}>{{ _('English') }}</option>
                 </select>
             </div>
+            {{ transcript.selector(compact=true) }}
         </div>
 
         <!-- Microphone button (centered) -->
@@ -117,6 +117,7 @@ async function uploadDictation(blob) {
     formData.append('job_type', 'dictation');
     formData.append('speech_model_id', document.getElementById('speechModel').value);
     formData.append('language', document.getElementById('language').value);
+    appendTranscriptMode(formData);
 
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const resp = await fetch('/api/upload-audio', {
@@ -125,6 +126,10 @@ async function uploadDictation(blob) {
     const data = await resp.json();
     document.getElementById('dictateTimer').classList.add('d-none');
 
+    if (!resp.ok) {
+        alert(data.error || window.tr('An error occurred.'));
+        return;
+    }
     if (data.job_id) {
         // Add processing placeholder to list
         addProcessingEntry(data.job_id);

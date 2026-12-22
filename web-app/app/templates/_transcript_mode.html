@@ -1,0 +1,40 @@
+{% macro options(default='verbatim') %}
+<option value="verbatim" {{ 'selected' if default == 'verbatim' }}>{{ _('Verbatim') }}</option>
+<option value="clean" {{ 'selected' if default == 'clean' }}>{{ _('Clean') }}</option>
+{% endmacro %}
+
+{% macro model_options(models) %}
+    {% for m in models %}
+    <option value="{{ m.id }}" data-transcript-mode="{{ m.default_transcript_mode if m.supports_transcript_mode else '' }}">{{ m.display_name }}</option>
+    {% endfor %}
+{% endmacro %}
+
+{% macro selector(compact=false) %}
+<div id="transcriptModeGroup" class="d-none {{ 'd-flex align-items-center gap-2' if compact }}">
+    <label class="form-label {{ 'mb-0 text-nowrap fw-medium' if compact }}" for="transcriptMode">{{ _('Transcript mode') }}</label>
+    <select class="form-select {{ 'form-select-sm' if compact }}" id="transcriptMode" name="transcript_mode" disabled>
+        {{ options() }}
+    </select>
+    {% if not compact %}
+    <div class="form-text">{{ _('Clean removes fillers and repetitions.') }}</div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro settings(model=none) %}
+{% set key = model.id if model else 'new' %}
+<fieldset class="mb-3" data-transcript-settings>
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="supports_transcript_mode" id="supportsMode-{{ key }}"
+               {{ 'checked' if model and model.supports_transcript_mode }}>
+        <label class="form-check-label" for="supportsMode-{{ key }}">{{ _('Transcript mode (Cohere Transcribe 2 / Nano)') }}</label>
+    </div>
+    <div class="ms-4 mt-2" data-mode-default>
+        <label class="form-label" for="defaultMode-{{ key }}">{{ _('Default transcript mode') }}</label>
+        <select class="form-select form-select-sm" id="defaultMode-{{ key }}" name="default_transcript_mode">
+            {{ options(model.default_transcript_mode if model else 'verbatim') }}
+        </select>
+        <div class="form-text">{{ _('Clean removes fillers and repetitions.') }}</div>
+    </div>
+</fieldset>
+{% endmacro %}

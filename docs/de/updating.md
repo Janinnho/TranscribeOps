@@ -6,6 +6,14 @@ Datenbank-Migrationen laufen automatisch beim App-Start — sowohl für die Web-
 
 ---
 
+## Versionshinweise 1.6.1
+
+Cohere Transcribe 2 und Nano unterstützen jetzt „Wortgetreu“ (`verbatim`) und „Bereinigt“ (`clean`) in der Web-App und in [beiden APIs](api-reference.md#transkriptionsmodus).
+
+Aktualisiere Modell-API, Web-App und Worker gemeinsam. Die Web-App ergänzt beim Start die Spalten für Modus und Standardwert automatisch. Bestehende Modelle behalten ihr Verhalten. Aktiviere die Auswahl für jeden gewünschten Cohere-Eintrag unter **Admin → Sprachmodelle → Transkriptionsmodus**.
+
+---
+
 ## Versionshinweise 1.5.1
 
 Patch-Release. Keine Datenbank-Migration.

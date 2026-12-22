@@ -122,7 +122,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
             return {"_raw_text": _to_vtt(segments)}
         return {"text": full_text}
 
-    def _run(tmp_path, language, response_format, enable_diarize, prompt, filename, task_id=None):
+    def _run(tmp_path, language, response_format, enable_diarize, prompt, filename, options, task_id=None):
         def _update(progress=None, step=None):
             # Called from the engine thread via progress_cb; the reader side
             # (task_status) runs on the request thread. Guard every touch of
@@ -154,6 +154,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
                 enable_diarize=enable_diarize,
                 prompt=prompt,
                 progress_cb=lambda p, s=None: _update(progress=p, step=s),
+                **options,
             )
         finally:
             with active_lock:
@@ -166,13 +167,13 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
         logger.info(f"Done in {round(time.time() - start, 2)}s (detected={result.language})")
         return _build_response(result, response_format)
 
-    def _async_wrapper(task_id, tmp_path, language, response_format, enable_diarize, prompt, filename):
+    def _async_wrapper(task_id, tmp_path, *run_args):
         # tasks.get() everywhere: the entry may have been popped in the
         # meantime (TTL cleanup or a timeout marked it failed and the poll
         # delivered that) — then the result is simply dropped.
         try:
             with transcribe_lock:
-                result = _run(tmp_path, language, response_format, enable_diarize, prompt, filename, task_id=task_id)
+                result = _run(tmp_path, *run_args, task_id=task_id)
             with tasks_lock:
                 entry = tasks.get(task_id)
                 if entry is not None and entry["status"] == "processing":
@@ -225,6 +226,18 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
             if kind == "proxy":
                 return router.proxy_transcribe(target)
 
+        # Aliases have already been routed to the worker owning the model.
+        # Reject invalid modes before writing files or creating async tasks.
+        options = {}
+        if "transcript_mode" in request.form:
+            mode = request.form["transcript_mode"].strip().lower()
+            modes = engine.transcript_modes
+            if mode not in modes:
+                message = ("Supported transcript_mode values: " + ", ".join(modes)
+                           if modes else "This model does not support transcript_mode.")
+                return jsonify({"error": {"message": message, "type": "invalid_request"}}), 400
+            options["transcript_mode"] = mode
+
         language = request.form.get("language", None)
         response_format = request.form.get("response_format", "json")
         enable_diarize = request.form.get("diarize", "false").lower() == "true"
@@ -237,6 +250,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
             tmp_path = tmp.name
 
         timeout = _current_timeout()
+        run_args = (tmp_path, language, response_format, enable_diarize, prompt, audio_file.filename, options)
 
         if async_mode:
             _cleanup_stale()
@@ -249,7 +263,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
                 }
             threading.Thread(
                 target=_async_wrapper,
-                args=(task_id, tmp_path, language, response_format, enable_diarize, prompt, audio_file.filename),
+                args=(task_id, *run_args),
                 daemon=True,
             ).start()
             return jsonify({"task_id": task_id}), 202
@@ -292,7 +306,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
             def _sync_target():
                 try:
                     with transcribe_lock:
-                        holder["result"] = _run(tmp_path, language, response_format, enable_diarize, prompt, audio_file.filename)
+                        holder["result"] = _run(*run_args)
                 except Exception as e:
                     holder["error"] = e
                 finally:
@@ -317,7 +331,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
 
         try:
             with transcribe_lock:
-                result = _run(tmp_path, language, response_format, enable_diarize, prompt, audio_file.filename)
+                result = _run(*run_args)
             return _success_response(result)
         except Exception as e:
             return _error_response(e)

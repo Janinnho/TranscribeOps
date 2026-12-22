@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_transcript_mode.html" as transcript %}
 {% block title %}{{ _('Transcription') }} - TranscribeOps{% endblock %}
 {% block page_title %}{{ _('Transcription') }}{% endblock %}
 {% block content %}
@@ -9,19 +10,19 @@
             <div class="card-body p-4">
                 <h5 class="card-title mb-4"><i class="bi bi-cloud-arrow-up me-2"></i>{{ _('Upload audio') }}</h5>
                 <form id="uploadForm" enctype="multipart/form-data">
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4">
+                    <div class="speech-options d-flex gap-3 flex-wrap mb-3">
+                        <div>
                             <label class="form-label">{{ _('Speaker mode') }}</label>
                             <select class="form-select" id="multiSpeaker" name="multi_speaker" onchange="updateModelList()">
                                 <option value="false">{{ _('Single speaker') }}</option>
                                 <option value="true">{{ _('Multiple speakers') }}</option>
                             </select>
                         </div>
-                        <div class="col-md-4" id="speechModelCol">
+                        <div id="speechModelCol">
                             <label class="form-label">{{ _('Model') }}</label>
                             <select class="form-select" id="speechModel" name="speech_model_id" onchange="updateUploadLimits()"></select>
                         </div>
-                        <div class="col-md-4">
+                        <div>
                             <label class="form-label">{{ _('Language (optional)') }}</label>
                             <select class="form-select" id="language" name="language">
                                 <option value="" {{ 'selected' if not default_language }}>{{ _('Automatic') }}</option>
@@ -37,6 +38,7 @@
                                 <option value="zh" {{ 'selected' if default_language == 'zh' }}>{{ _('Chinese') }}</option>
                             </select>
                         </div>
+                        {{ transcript.selector() }}
                     </div>
 
                     {% if audio_save_enabled %}
@@ -108,15 +110,20 @@
 <script>
 const JOB_TYPE = 'transcription';
 
-const singleModels = [{% for m in single_models %}{id:{{ m.id }},name:"{{ m.display_name }}",max_size:{{ m.max_upload_size_mb or 0 }},max_duration:{{ m.max_upload_duration_secs or 0 }}},{% endfor %}];
-const multiModels = [{% for m in multi_models %}{id:{{ m.id }},name:"{{ m.display_name }}",max_size:{{ m.max_upload_size_mb or 0 }},max_duration:{{ m.max_upload_duration_secs or 0 }}},{% endfor %}];
+const singleModels = [{% for m in single_models %}{id:{{ m.id }},name:{{ m.display_name|tojson }},mode:{{ (m.default_transcript_mode if m.supports_transcript_mode else '')|tojson }},max_size:{{ m.max_upload_size_mb or 0 }},max_duration:{{ m.max_upload_duration_secs or 0 }}},{% endfor %}];
+const multiModels = [{% for m in multi_models %}{id:{{ m.id }},name:{{ m.display_name|tojson }},mode:{{ (m.default_transcript_mode if m.supports_transcript_mode else '')|tojson }},max_size:{{ m.max_upload_size_mb or 0 }},max_duration:{{ m.max_upload_duration_secs or 0 }}},{% endfor %}];
 const hideSingleModel = {{ 'true' if hide_single_model else 'false' }};
 
 function updateModelList() {
     const isMulti = document.getElementById('multiSpeaker').value === 'true';
     const models = isMulti ? multiModels : singleModels;
     const select = document.getElementById('speechModel');
-    select.innerHTML = models.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+    select.replaceChildren(...models.map(m => {
+        const option = new Option(m.name, m.id);
+        option.dataset.transcriptMode = m.mode;
+        return option;
+    }));
+    updateTranscriptMode();
     // Hide model column if only one model and setting enabled
     const col = document.getElementById('speechModelCol');
     if (hideSingleModel && models.length <= 1) {

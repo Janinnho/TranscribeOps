@@ -23,7 +23,7 @@ from flask import Blueprint, request, jsonify, current_app, g, Response, stream_
 from werkzeug.utils import secure_filename
 
 from app import db
-from app.models import ApiKey
+from app.models import ApiKey, resolve_transcript_mode
 
 v1_bp = Blueprint('v1', __name__)
 logger = logging.getLogger('transcribeops.v1')
@@ -113,6 +113,11 @@ def create_transcription():
         return _api_error(f'Unknown model "{model_name}". Available models: {available}',
                           'invalid_request_error', 404)
 
+    try:
+        transcript_mode = resolve_transcript_mode(model, request.form.get('transcript_mode'))
+    except ValueError:
+        return _api_error("Invalid or unsupported transcript_mode. Use 'verbatim' or 'clean' on an enabled model.")
+
     response_format = request.form.get('response_format', '').strip() or 'json'
     if response_format not in RESPONSE_FORMATS:
         return _api_error(f'Unsupported response_format "{response_format}". '
@@ -152,7 +157,8 @@ def create_transcription():
         _api_task_update(task_id, user_id=g.api_user.id, status='pending', progress=0,
                          created=int(time.time()))
         process_api_transcription.delay(task_id, filepath, filename, model.id,
-                                        g.api_user.id, language, client_prompt, response_format)
+                                        g.api_user.id, language, client_prompt, response_format,
+                                        transcript_mode=transcript_mode)
         return jsonify({'task_id': task_id, 'status': 'pending'}), 202
 
     # Blocking mode: run the transcription inline (splitting/provider routing
@@ -168,7 +174,7 @@ def create_transcription():
         result = _call_speech_api(
             model, filepath, language=language,
             multi_speaker=bool(model.supports_diarize),
-            original_filename=filename, dictionary_prompt=prompt,
+            original_filename=filename, dictionary_prompt=prompt, transcript_mode=transcript_mode,
         )
     except Exception:
         logger.exception('Blocking /v1 transcription failed (model %s)', model.name)

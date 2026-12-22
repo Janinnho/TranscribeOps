@@ -7,7 +7,7 @@ from flask_login import login_required, current_user
 from flask_babel import gettext as _
 from werkzeug.utils import secure_filename
 from app import db
-from app.models import Job, Meeting, Dictation, TextTask, DictionaryEntry, ChatMessage, SpeechModel, Conversation, ConversationMessage, TextModel, ApiKey
+from app.models import Job, Meeting, Dictation, TextTask, DictionaryEntry, ChatMessage, Conversation, ConversationMessage, TextModel, ApiKey, resolve_transcript_mode
 from app.utils import format_dt, now_local
 
 api_bp = Blueprint('api', __name__)
@@ -105,6 +105,21 @@ def _eta_fields(record):
     }
 
 
+def _upload_speech_options(speech_model_id):
+    """Check access and snapshot the mode before saving uploads or recordings."""
+    speech_model = None
+    if speech_model_id:
+        speech_model = next((m for m in current_user.get_available_speech_models()
+                             if m.id == speech_model_id), None)
+        if speech_model is None:
+            return None, None, (jsonify({'error': _('No access to this speech model.')}), 403)
+    try:
+        transcript_mode = resolve_transcript_mode(speech_model, request.form.get('transcript_mode'))
+    except ValueError:
+        return None, None, (jsonify({'error': _('Invalid or unsupported transcript mode for this model.')}), 400)
+    return speech_model, transcript_mode, None
+
+
 @api_bp.route('/upload', methods=['POST'])
 @login_required
 def upload():
@@ -142,48 +157,44 @@ def upload():
     elif job_type != 'meeting' and not current_user.has_transcription_access():
         return jsonify({'error': _('No access to transcription.')}), 403
 
-    # Validate speech model access
-    if speech_model_id:
-        allowed_model_ids = {m.id for m in current_user.get_available_speech_models()}
-        if speech_model_id not in allowed_model_ids:
-            return jsonify({'error': _('No access to this speech model.')}), 403
+    speech_model, transcript_mode, error = _upload_speech_options(speech_model_id)
+    if error:
+        return error
 
     # Check speech model upload limits
-    if speech_model_id:
-        speech_model = db.session.get(SpeechModel, speech_model_id)
-        if speech_model:
-            # File size limit
-            if speech_model.max_upload_size_mb and speech_model.max_upload_size_mb > 0:
-                file.seek(0, 2)
-                file_size = file.tell()
-                file.seek(0)
-                if file_size > speech_model.max_upload_size_mb * 1024 * 1024:
-                    return jsonify({'error': _('File too large for this model. Maximum: %(max)s MB', max=speech_model.max_upload_size_mb)}), 413
-            # Duration limit
-            if speech_model.max_upload_duration_secs and speech_model.max_upload_duration_secs > 0:
-                import subprocess
-                filename_tmp = secure_filename(file.filename)
-                tmp_name = f"{uuid.uuid4().hex}_{filename_tmp}"
-                tmp_path = os.path.join(current_app.config['UPLOAD_FOLDER'], tmp_name)
-                file.save(tmp_path)
-                try:
-                    result = subprocess.run(
-                        ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                         '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
-                        capture_output=True, text=True, timeout=30
-                    )
-                    duration = float(result.stdout.strip()) if result.stdout.strip() else 0
-                    if duration > speech_model.max_upload_duration_secs:
-                        os.remove(tmp_path)
-                        mins = int(speech_model.max_upload_duration_secs // 60)
-                        return jsonify({'error': _('Audio too long for this model. Maximum: %(mins)s minutes (%(secs)ss), file: %(file)ss', mins=mins, secs=speech_model.max_upload_duration_secs, file=int(duration))}), 413
-                except Exception:
-                    pass
-                # File already saved, reuse it
-                filepath = tmp_path
-                filename = filename_tmp
-                unique_name = tmp_name
-                file_already_saved = True
+    if speech_model:
+        # File size limit
+        if speech_model.max_upload_size_mb and speech_model.max_upload_size_mb > 0:
+            file.seek(0, 2)
+            file_size = file.tell()
+            file.seek(0)
+            if file_size > speech_model.max_upload_size_mb * 1024 * 1024:
+                return jsonify({'error': _('File too large for this model. Maximum: %(max)s MB', max=speech_model.max_upload_size_mb)}), 413
+        # Duration limit
+        if speech_model.max_upload_duration_secs and speech_model.max_upload_duration_secs > 0:
+            import subprocess
+            filename_tmp = secure_filename(file.filename)
+            tmp_name = f"{uuid.uuid4().hex}_{filename_tmp}"
+            tmp_path = os.path.join(current_app.config['UPLOAD_FOLDER'], tmp_name)
+            file.save(tmp_path)
+            try:
+                result = subprocess.run(
+                    ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                     '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+                    capture_output=True, text=True, timeout=30
+                )
+                duration = float(result.stdout.strip()) if result.stdout.strip() else 0
+                if duration > speech_model.max_upload_duration_secs:
+                    os.remove(tmp_path)
+                    mins = int(speech_model.max_upload_duration_secs // 60)
+                    return jsonify({'error': _('Audio too long for this model. Maximum: %(mins)s minutes (%(secs)ss), file: %(file)ss', mins=mins, secs=speech_model.max_upload_duration_secs, file=int(duration))}), 413
+            except Exception:
+                pass
+            # File already saved, reuse it
+            filepath = tmp_path
+            filename = filename_tmp
+            unique_name = tmp_name
+            file_already_saved = True
 
     if not locals().get('file_already_saved'):
         filename = secure_filename(file.filename)
@@ -198,6 +209,7 @@ def upload():
         record = Meeting(
             user_id=current_user.id, title=filename, original_filename=filename,
             file_path=filepath, speech_model_id=speech_model_id, language=language,
+            transcript_mode=transcript_mode,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -208,7 +220,7 @@ def upload():
         record = Job(
             user_id=current_user.id, job_type='transcription', title=filename,
             original_filename=filename, file_path=filepath, speech_model_id=speech_model_id,
-            language=language, multi_speaker=multi_speaker, audio_saved=save_audio,
+            language=language, transcript_mode=transcript_mode, multi_speaker=multi_speaker, audio_saved=save_audio,
             audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -249,11 +261,9 @@ def upload_audio():
     elif job_type != 'meeting' and not current_user.has_dictation_access():
         return jsonify({'error': _('No access to dictation.')}), 403
 
-    # Validate speech model access
-    if speech_model_id:
-        allowed_model_ids = {m.id for m in current_user.get_available_speech_models()}
-        if speech_model_id not in allowed_model_ids:
-            return jsonify({'error': _('No access to this speech model.')}), 403
+    _model, transcript_mode, error = _upload_speech_options(speech_model_id)
+    if error:
+        return error
 
     ext = 'webm'
     unique_name = f"{uuid.uuid4().hex}_recording.{ext}"
@@ -267,6 +277,7 @@ def upload_audio():
         record = Meeting(
             user_id=current_user.id, title=title, original_filename=f"recording.{ext}",
             file_path=filepath, speech_model_id=speech_model_id, language=language,
+            transcript_mode=transcript_mode,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -277,6 +288,7 @@ def upload_audio():
         record = Dictation(
             user_id=current_user.id, title=title, original_filename=f"recording.{ext}",
             file_path=filepath, speech_model_id=speech_model_id, language=language,
+            transcript_mode=transcript_mode,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)

@@ -80,6 +80,7 @@ Erreichbar unter `http://<host>:8000/admin` (Passwort: `ADMIN_PASSWORD`). Drei B
 | `file` | File | Ja | Audiodatei (beliebiges Format, ffmpeg-lesbar) | — |
 | `model` | String | Nein | Modell-Alias, siehe [Routing](#modell-routing-über-den-model-parameter) | `whisper-1` |
 | `language` | String | Nein | Sprach-Code (ISO 639-1), z.B. `de` | Auto-Erkennung |
+| `transcript_mode` | String | Nein | Nur Cohere Transcribe 2 und Nano. `verbatim` behält Füllwörter und Wiederholungen bei, `clean` entfernt sie. | `verbatim` |
 | `prompt` | String | Nein | Wörterbuch + Ersetzungsregeln, siehe [unten](#wörterbuch-und-ersetzungsregeln-prompt) | — |
 | `response_format` | String | Nein | `json`, `verbose_json`, `text`, `srt`, `vtt` | `json` |
 | `diarize` | Bool | Nein | Sprechererkennung (benötigt `HF_TOKEN`) | `false` |
@@ -159,6 +160,8 @@ Alignment-Modelle (wav2vec2 für en/fr/de/es/it) sind ins Image eingebacken; pya
 1. Nach dem Update den Dienst mit `docker compose up -d --build whisper` neu bauen. Unter **Admin → Modelle** das gewünschte Cohere-Modell herunterladen.
 2. Unter **Instanzen** die Haupt-Engine ändern oder eine Instanz mit der Engine **Cohere Transcribe 2 / Nano** anlegen. Bei wenig RAM empfiehlt sich Nano. Die CPU nutzt `float32`, die GPU unterstützt `float16` und `float32`. Die Integer-Einstellungen von WhisperX werden auf CPU zu `float32` und auf GPU zu `float16`. `/health` zeigt den aktiven Datentyp.
 3. Für eine Instanz namens `cohere-nano` den Parameter `model=cohere-nano` an `/v1/audio/transcriptions` senden. Die Haupt-Engine bleibt über `model=whisper-1` erreichbar.
+
+[Aufrufbeispiele für beide APIs](api-reference.md#transkriptionsmodus) zeigen, wie du den Modus pro Anfrage wählst. Bei anderen Engines lässt du das Feld weg. Ungültige oder nicht unterstützte Modi liefern HTTP 400.
 
 Beide Modelle unterstützen `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi` und `zh`. Für kurze Diktate möglichst `language=de` oder die passende Sprache angeben. Ohne Vorgabe erkennt Cohere die Sprache selbst, gibt den erkannten Code aber nicht zurück. Die API meldet dann `auto`.
 

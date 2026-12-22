@@ -34,11 +34,13 @@ def _batches(wav, extractor, batch_size):
         yield start, [chunk.numpy() for chunk in chunks]
 
 
-def _decode(processor, model, audio, language):
+def _decode(processor, model, audio, language, transcript_mode):
     import torch
 
     with torch.inference_mode():
-        inputs = processor.apply_transcription_request(audio, language=language)
+        inputs = processor.apply_transcription_request(
+            audio, language=language, transcript_mode=transcript_mode,
+        )
         inputs = inputs.to(model.device, dtype=model.dtype)
         outputs = model.generate(**inputs, return_alignment_logits=True)
         texts = processor.decode(outputs.sequences, skip_special_tokens=True)
@@ -48,13 +50,13 @@ def _decode(processor, model, audio, language):
         )
 
 
-def transcribe(processor, model, path, language, batch_size):
+def transcribe(processor, model, path, language, batch_size, transcript_mode="verbatim"):
     with wave.open(path, "rb") as wav:
         rate = wav.getframerate()
         if (rate, wav.getnchannels(), wav.getsampwidth()) != (16000, 1, 2):
             raise ValueError("Cohere requires 16 kHz mono PCM16")
         for start, audio in _batches(wav, processor.feature_extractor, batch_size):
-            rows = _decode(processor, model, audio, language)
+            rows = _decode(processor, model, audio, language, transcript_mode)
             for row, samples in zip(rows, audio, strict=True):
                 row["start"] = start / rate
                 start += len(samples)

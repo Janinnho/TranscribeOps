@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_transcript_mode.html" as transcript %}
 {% block title %}Admin - TranscribeOps{% endblock %}
 {% block page_title %}{{ _('Administration') }}{% endblock %}
 {% block content %}
@@ -155,6 +156,7 @@
                         <td><code>{{ m.model_id }}</code></td>
                         <td><span class="badge bg-secondary">{{ {'single': _('Single'),'multi': _('Multi'),'both': _('Both')}.get(m.speaker_mode, m.speaker_mode) }}</span></td>
                         <td>
+                            {% if m.supports_transcript_mode %}<span class="badge bg-success me-1" title="{{ _('Default transcript mode') }}">{{ _('Clean') if m.default_transcript_mode == 'clean' else _('Verbatim') }}</span>{% endif %}
                             {% if m.supports_prompt %}<span class="badge bg-success me-1" title="{{ _('Dictionary/Prompt') }}">{{ _('Prompt') }}</span>{% endif %}
                             {% if m.supports_timestamps %}<span class="badge bg-success me-1" title="{{ _('Timestamps') }}">{{ _('Timestamps') }}</span>{% endif %}
                             {% if m.supports_diarize %}<span class="badge bg-success" title="{{ _('Speaker detection') }}">{{ _('Diarize') }}</span>{% endif %}
@@ -988,6 +990,7 @@ document.addEventListener('DOMContentLoaded', toggleSsoFields);
                     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="supports_prompt" id="newSpeechPrompt" checked><label class="form-check-label" for="newSpeechPrompt">{{ _('Dictionary / Prompt') }}</label></div>
                     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="supports_timestamps" id="newSpeechTimestamps" checked><label class="form-check-label" for="newSpeechTimestamps">{{ _('Timestamps') }}</label></div>
                     <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="supports_diarize" id="newSpeechDiarize"><label class="form-check-label" for="newSpeechDiarize">{{ _('Speaker detection (diarization)') }}</label></div>
+                    {{ transcript.settings() }}
                     <div class="api-params-preview small bg-light rounded p-2 mb-3" style="font-family: monospace;"></div>
                     <hr>
                     <label class="form-label fw-medium">{{ _('Upload limits') }}</label>
@@ -1082,6 +1085,7 @@ document.addEventListener('DOMContentLoaded', toggleSsoFields);
                     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="supports_prompt" {{ 'checked' if m.supports_prompt }}><label class="form-check-label">{{ _('Dictionary / Prompt') }}</label></div>
                     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="supports_timestamps" {{ 'checked' if m.supports_timestamps }}><label class="form-check-label">{{ _('Timestamps') }}</label></div>
                     <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="supports_diarize" {{ 'checked' if m.supports_diarize }}><label class="form-check-label">{{ _('Speaker detection (diarization)') }}</label></div>
+                    {{ transcript.settings(m) }}
                     <div class="api-params-preview small bg-light rounded p-2 mb-3" style="font-family: monospace;"></div>
                     <hr>
                     <label class="form-label fw-medium">{{ _('Upload limits') }}</label>
@@ -1216,6 +1220,10 @@ function updateApiParamsPreview(form) {
     const diarizeEl = form.querySelector('[name="supports_diarize"]');
     if (!providerEl || !diarizeEl) return;
     const provider = providerEl.value;
+    const settings = form.querySelector('[data-transcript-settings]');
+    const modeEnabled = settings.querySelector('[name="supports_transcript_mode"]').checked;
+    settings.hidden = settings.disabled = provider !== 'whisper_local';
+    settings.querySelector('[data-mode-default]').hidden = !modeEnabled;
     const diarize = diarizeEl.checked;
     const timestamps = form.querySelector('[name="supports_timestamps"]')?.checked || false;
     const prompt = form.querySelector('[name="supports_prompt"]')?.checked || false;
@@ -1228,6 +1236,7 @@ function updateApiParamsPreview(form) {
 
     if (provider === 'whisper_local') {
         params.push(`model=${modelId}`);
+        if (modeEnabled) params.push('transcript_mode=' + settings.querySelector('[name="default_transcript_mode"]').value);
         if (diarize) {
             params.push('response_format=verbose_json');
             params.push('diarize=true');
@@ -1279,7 +1288,8 @@ function updateApiParamsPreview(form) {
 
 document.querySelectorAll('form').forEach(form => {
     if (!form.querySelector('.api-params-preview')) return;
-    ['provider', 'supports_diarize', 'supports_timestamps', 'supports_prompt', 'model_id', 'request_timeout_secs'].forEach(name => {
+    ['provider', 'supports_diarize', 'supports_timestamps', 'supports_prompt', 'supports_transcript_mode',
+     'default_transcript_mode', 'model_id', 'request_timeout_secs'].forEach(name => {
         const el = form.querySelector('[name="' + name + '"]');
         if (el) el.addEventListener('change', () => updateApiParamsPreview(form));
         if (el && el.type === 'text') el.addEventListener('input', () => updateApiParamsPreview(form));

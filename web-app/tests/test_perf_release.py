@@ -75,7 +75,9 @@ class ChunkUploadTests(unittest.TestCase):
         chunks = [path + "_chunk000.mp3", path + "_chunk001.mp3"]
         seen = []
 
-        def fake_async(model, file_path, language, original_filename, dictionary_prompt, progress_callback=None):
+        def fake_async(model, file_path, language, original_filename, dictionary_prompt, progress_callback=None,
+                       transcript_mode=None):
+            self.assertEqual(transcript_mode, "clean")
             seen.append((file_path, original_filename))
             filename, mime = tasks._get_file_info(file_path, original_filename)
             self.assertTrue(filename.endswith(".mp3"))
@@ -86,7 +88,7 @@ class ChunkUploadTests(unittest.TestCase):
             with patch.object(tasks, "_split_audio_file", return_value=chunks), \
                     patch.object(tasks, "_whisper_local_async", side_effect=fake_async):
                 result = tasks._call_speech_api(
-                    model, path, original_filename="meeting.webm",
+                    model, path, original_filename="meeting.webm", transcript_mode="clean",
                 )
             self.assertEqual(result, "teil teil")
             self.assertEqual([name for _, name in seen], [os.path.basename(chunk) for chunk in chunks])
