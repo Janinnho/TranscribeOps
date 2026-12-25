@@ -21,6 +21,6 @@ celery==5.7.0
 # the 5.7.0 redis extra requires.
 kombu==5.7.0
 packaging==26.4
-redis==8.1.0
+redis==8.2.1
 Authlib==1.9.12
 Flask-Babel==4.0.0
