@@ -18,7 +18,7 @@ psutil==7.2.2
 # 3.0.0 is not taken in this patch: it splits the repo, drops models, and
 # changes the install stack in a way that can fight whisperx's torch~=2.8 pin.
 # 2.7.3 is the latest 2.7 release.
-nemo_toolkit[asr]==2.7.3
+nemo_toolkit[asr]==3.1.0
 
 # Parakeet Ultra / Redux. sherpa-onnx bundles its own ONNX Runtime and does
 # not touch the torch / whisperx / nemo pins above. 1.13.8 is the release
