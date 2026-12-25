@@ -6,7 +6,7 @@ from hardware import resolve_device
 
 
 class InvalidTranscriptionRequest(ValueError):
-    """Request parameter rejected by the engine. Safe to show to API clients."""
+    """Request parameter rejected by the engine. Details stay server-side."""
 
 
 class EngineUnavailable(RuntimeError):

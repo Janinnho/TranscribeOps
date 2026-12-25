@@ -35,8 +35,9 @@ a:hover { text-decoration: underline; }
 .nav-links a.active { background: rgba(99,102,241,0.15); color: var(--accent); }
 .logout-form { margin: 0; }
 .nav-right { display: flex; align-items: center; gap: 12px; }
-.lang-switcher select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
-.lang-switcher select:hover { border-color: var(--accent); }
+.lang-switcher { display: flex; gap: 4px; }
+.lang-switcher a { display: inline-flex; align-items: center; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+.lang-switcher a:hover, .lang-switcher a[aria-current] { border-color: var(--accent); color: var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 
 /* ---- Layout ---- */
@@ -214,7 +215,7 @@ dialog.modal { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); o
   .nav-links { flex-direction: column; gap: 2px; }
   .nav-links a { display: block; padding: 12px 14px; font-size: 16px; }
   .nav-right { width: 100%; justify-content: space-between; }
-  .lang-switcher select, .logout-form .btn { min-height: 44px; }
+  .lang-switcher a, .logout-form .btn { min-height: 44px; }
   .container { padding: 20px 16px 64px; }
   .page-title { font-size: 22px; }
   .card, .model-card, .sys-grid { width: 100%; }

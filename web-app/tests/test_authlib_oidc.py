@@ -1,4 +1,4 @@
-"""Authlib 1.9.5 still serves the web app's OIDC client and JOSE checks.
+"""Authlib serves the web app's OIDC client and JOSE checks.
 
 The app registers a Flask OAuth client, sends a nonce, and reads the email
 from the ID token. 1.9.5 refuses an OpenSSH public key as an HMAC secret
@@ -139,7 +139,7 @@ class AuthlibOidcTests(unittest.TestCase):
             db.session.commit()
 
     def test_installed_authlib_is_the_patched_release(self):
-        self.assertEqual(authlib.__version__, "1.9.5")
+        self.assertEqual(authlib.__version__, "1.10.0")
         self.assertEqual(self.app.config["APP_VERSION"], "1.6.1")
 
     def test_sidebar_shows_the_release_version(self):
