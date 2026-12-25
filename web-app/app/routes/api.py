@@ -7,7 +7,9 @@ from flask_login import login_required, current_user
 from flask_babel import gettext as _
 from werkzeug.utils import secure_filename
 from app import db
-from app.models import Job, Meeting, Dictation, TextTask, DictionaryEntry, ChatMessage, Conversation, ConversationMessage, TextModel, ApiKey, resolve_transcript_mode
+from app.models import (Job, Meeting, Dictation, TextTask, DictionaryEntry, ChatMessage,
+                        Conversation, ConversationMessage, TextModel, ApiKey,
+                        resolve_transcript_mode, resolve_boosting)
 from app.utils import format_dt, now_local
 
 api_bp = Blueprint('api', __name__)
@@ -106,7 +108,7 @@ def _eta_fields(record):
 
 
 def _upload_speech_options(speech_model_id):
-    """Check access and snapshot the mode before saving uploads or recordings."""
+    """Check access and snapshot the decoder settings before saving audio."""
     speech_model = None
     if speech_model_id:
         speech_model = next((m for m in current_user.get_available_speech_models()
@@ -117,7 +119,11 @@ def _upload_speech_options(speech_model_id):
         transcript_mode = resolve_transcript_mode(speech_model, request.form.get('transcript_mode'))
     except ValueError:
         return None, None, (jsonify({'error': _('Invalid or unsupported transcript mode for this model.')}), 400)
-    return speech_model, transcript_mode, None
+    try:
+        strength = resolve_boosting(speech_model, request.form)
+    except ValueError:
+        return None, None, (jsonify({'error': _('Invalid or unsupported word boosting settings.')}), 400)
+    return speech_model, dict(transcript_mode=transcript_mode, boosting_strength=strength), None
 
 
 @api_bp.route('/upload', methods=['POST'])
@@ -157,7 +163,7 @@ def upload():
     elif job_type != 'meeting' and not current_user.has_transcription_access():
         return jsonify({'error': _('No access to transcription.')}), 403
 
-    speech_model, transcript_mode, error = _upload_speech_options(speech_model_id)
+    speech_model, decoder_options, error = _upload_speech_options(speech_model_id)
     if error:
         return error
 
@@ -209,7 +215,7 @@ def upload():
         record = Meeting(
             user_id=current_user.id, title=filename, original_filename=filename,
             file_path=filepath, speech_model_id=speech_model_id, language=language,
-            transcript_mode=transcript_mode,
+            **decoder_options,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -220,7 +226,7 @@ def upload():
         record = Job(
             user_id=current_user.id, job_type='transcription', title=filename,
             original_filename=filename, file_path=filepath, speech_model_id=speech_model_id,
-            language=language, transcript_mode=transcript_mode, multi_speaker=multi_speaker, audio_saved=save_audio,
+            language=language, **decoder_options, multi_speaker=multi_speaker, audio_saved=save_audio,
             audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -261,7 +267,7 @@ def upload_audio():
     elif job_type != 'meeting' and not current_user.has_dictation_access():
         return jsonify({'error': _('No access to dictation.')}), 403
 
-    _model, transcript_mode, error = _upload_speech_options(speech_model_id)
+    _model, decoder_options, error = _upload_speech_options(speech_model_id)
     if error:
         return error
 
@@ -277,7 +283,7 @@ def upload_audio():
         record = Meeting(
             user_id=current_user.id, title=title, original_filename=f"recording.{ext}",
             file_path=filepath, speech_model_id=speech_model_id, language=language,
-            transcript_mode=transcript_mode,
+            **decoder_options,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)
@@ -288,7 +294,7 @@ def upload_audio():
         record = Dictation(
             user_id=current_user.id, title=title, original_filename=f"recording.{ext}",
             file_path=filepath, speech_model_id=speech_model_id, language=language,
-            transcript_mode=transcript_mode,
+            **decoder_options,
             audio_saved=save_audio, audio_duration_secs=audio_duration, status='pending'
         )
         db.session.add(record)

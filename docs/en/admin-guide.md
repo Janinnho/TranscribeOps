@@ -165,6 +165,7 @@ If a group is marked as the **default group**, new SSO users are automatically a
 | **Supports prompt** | Pass dictionary entries as prompt |
 | **Supports timestamps** | Segment timestamps in the result (verbose_json) |
 | **Supports speaker separation** | Diarization (speaker recognition) |
+| **Word boosting (Parakeet)** | Enable **Dictionary / Prompt** for a local Parakeet model first. Boosting defaults to off. Start with **Medium**. Choose **Low** if dictionary terms appear too often or **High** for hard-to-recognize names. ONNX needs additional memory. |
 | **Transcript mode** | Enables the Verbatim or Clean selector for Cohere Transcribe 2 and Nano on the local Whisper server. |
 | **Default transcript mode** | Default for uploads, meetings, dictations and the [web app API](api-reference.md#transcript-mode). A per-request selection takes precedence. |
 

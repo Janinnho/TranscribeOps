@@ -81,6 +81,8 @@ Available at `http://<host>:8000/admin` (password: `ADMIN_PASSWORD`). Three area
 | `model` | String | No | Model alias, see [routing](#model-routing-via-the-model-parameter) | `whisper-1` |
 | `language` | String | No | Language code (ISO 639-1), e.g. `de` | auto-detect |
 | `transcript_mode` | String | No | Cohere Transcribe 2 and Nano only. `verbatim` keeps fillers and repetitions, `clean` removes them. | `verbatim` |
+| `word_boosting` | Boolean | No | Prioritize plain `prompt` terms during Parakeet recognition. | `false` |
+| `boosting_strength` | String | No | `low`, `medium` or `high` only with `word_boosting=true` | `medium` |
 | `prompt` | String | No | Dictionary + replacement rules, see [below](#dictionary-and-replacement-rules-prompt) | — |
 | `response_format` | String | No | `json`, `verbose_json`, `text`, `srt`, `vtt` | `json` |
 | `diarize` | Bool | No | Speaker diarization (requires `HF_TOKEN`) | `false` |
@@ -125,6 +127,12 @@ The `prompt` parameter carries a comma-separated dictionary. The local engines a
 ```
 prompt=Jannik Baader, IuK, Erika Mustermann, Doppelpunkt=:, mfg=mit freundlichen Grüßen
 ```
+
+### [Parakeet word boosting](api-reference.md#parakeet-word-boosting)
+
+Boosting also runs on CPU. Parakeet TDT uses NeMo's boosting tree. Parakeet ONNX (Ultra and Redux) uses sherpa-onnx hotwords with `modified_beam_search`. The first boosted request loads an additional decoder, cached for one strength at a time. Word lists are scoped to a single job. High strength can introduce false positives.
+
+Boosting accepts up to 200 plain terms per request, each up to 100 characters and up to 4096 characters in total. Replacement rules, entries containing control characters or reserved symbols such as `/`, `:`, `#`, `<`, `>` and `$`, and terms beyond these limits remain available for post-correction.
 
 ---
 

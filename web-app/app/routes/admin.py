@@ -9,7 +9,7 @@ import requests
 from flask import current_app
 from app import db
 from app.models import (User, Group, SpeechModel, TextModel, SystemSetting, Job, Meeting, Dictation, TextTask,
-                        ChatMessage, Conversation, ConversationMessage, SPEECH_LANGUAGES, TRANSCRIPT_MODES,
+                        ChatMessage, Conversation, ConversationMessage, SPEECH_LANGUAGES, TRANSCRIPT_MODES, BOOSTING_STRENGTHS,
                         group_speech_model_functions, group_text_model_functions)
 
 admin_bp = Blueprint('admin', __name__)
@@ -474,12 +474,20 @@ def delete_group(group_id):
 
 # --- Speech Model Management ---
 
-def _set_transcript_mode(model):
+def _set_decoder_options(model):
     enabled = model.provider == 'whisper_local' and request.form.get('supports_transcript_mode') == 'on'
     mode = request.form.get('default_transcript_mode', 'verbatim') if enabled else 'verbatim'
     if mode not in TRANSCRIPT_MODES:
         flash(_('Choose verbatim or clean as the default transcript mode.'), 'danger')
         return False
+    boost = (model.provider == 'whisper_local' and not enabled
+             and request.form.get('supports_prompt') == 'on' and request.form.get('word_boosting') == 'on')
+    strength = request.form.get('boosting_strength', 'medium') if boost else 'medium'
+    if strength not in BOOSTING_STRENGTHS:
+        flash(_('Choose low, medium or high for word boosting.'), 'danger')
+        return False
+    model.word_boosting = boost
+    model.boosting_strength = strength
     model.supports_transcript_mode = enabled
     model.default_transcript_mode = mode
     return True
@@ -511,7 +519,7 @@ def create_speech_model():
         processing_speed=request.form.get('processing_speed', 0, type=float),
         is_active=request.form.get('is_active') == 'on'
     )
-    if not _set_transcript_mode(model):
+    if not _set_decoder_options(model):
         return redirect(url_for('admin.dashboard'))
     db.session.add(model)
     db.session.commit()
@@ -535,7 +543,7 @@ def update_speech_model(model_id):
     model.azure_deployment = request.form.get('azure_deployment', '').strip()
     model.azure_api_version = request.form.get('azure_api_version', '').strip()
     model.speaker_mode = request.form.get('speaker_mode', model.speaker_mode)
-    if not _set_transcript_mode(model):
+    if not _set_decoder_options(model):
         db.session.rollback()
         return redirect(url_for('admin.dashboard'))
     model.supports_prompt = request.form.get('supports_prompt') == 'on'

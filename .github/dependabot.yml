@@ -25,11 +25,3 @@ updates:
       # Parakeet Ultra/Redux nemo_transducer exports were validated on 1.13.x.
       - dependency-name: "sherpa-onnx"
         update-types: ["version-update:semver-major"]
-
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"

@@ -140,7 +140,7 @@ class AuthlibOidcTests(unittest.TestCase):
 
     def test_installed_authlib_is_the_patched_release(self):
         self.assertEqual(authlib.__version__, "1.10.0")
-        self.assertEqual(self.app.config["APP_VERSION"], "1.6.1")
+        self.assertEqual(self.app.config["APP_VERSION"], "1.6.2")
 
     def test_sidebar_shows_the_release_version(self):
         self._enable_oidc()
@@ -168,7 +168,7 @@ class AuthlibOidcTests(unittest.TestCase):
             )
 
         self.assertEqual(callback.status_code, 200)
-        self.assertIn("v1.6.1", callback.get_data(as_text=True))
+        self.assertIn("v1.6.2", callback.get_data(as_text=True))
         with self.app.app_context():
             user = User.query.filter_by(email="ada@example.com").one()
             self.assertEqual(user.auth_source, "oidc")

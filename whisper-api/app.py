@@ -274,6 +274,11 @@ class _EngineProxy:
         name = self.name
         return get_engine(name).transcript_modes if name in available_engines() else ()
 
+    @property
+    def supports_word_boosting(self) -> bool:
+        name = self.name
+        return name in available_engines() and get_engine(name).supports_word_boosting
+
     def transcribe(self, *args, **kwargs):
         with self._lock:
             real = self._real
@@ -298,6 +303,8 @@ class _EngineProxy:
         # An admin may have changed the engine while this request was queued.
         if "transcript_mode" in kwargs and kwargs["transcript_mode"] not in real.transcript_modes:
             raise InvalidTranscriptionRequest("This model does not support the requested transcript_mode.")
+        if "boosting_strength" in kwargs and not real.supports_word_boosting:
+            raise InvalidTranscriptionRequest("This model does not support word boosting.")
         return real.transcribe(*args, **kwargs)
 
 

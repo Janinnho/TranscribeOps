@@ -76,7 +76,7 @@ class ChunkUploadTests(unittest.TestCase):
         seen = []
 
         def fake_async(model, file_path, language, original_filename, dictionary_prompt, progress_callback=None,
-                       transcript_mode=None):
+                       transcript_mode=None, boosting_strength=None):
             self.assertEqual(transcript_mode, "clean")
             seen.append((file_path, original_filename))
             filename, mime = tasks._get_file_info(file_path, original_filename)

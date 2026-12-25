@@ -81,6 +81,8 @@ Erreichbar unter `http://<host>:8000/admin` (Passwort: `ADMIN_PASSWORD`). Drei B
 | `model` | String | Nein | Modell-Alias, siehe [Routing](#modell-routing-über-den-model-parameter) | `whisper-1` |
 | `language` | String | Nein | Sprach-Code (ISO 639-1), z.B. `de` | Auto-Erkennung |
 | `transcript_mode` | String | Nein | Nur Cohere Transcribe 2 und Nano. `verbatim` behält Füllwörter und Wiederholungen bei, `clean` entfernt sie. | `verbatim` |
+| `word_boosting` | Boolean | Nein | Parakeet priorisiert einfache Begriffe aus `prompt` während der Erkennung. | `false` |
+| `boosting_strength` | String | Nein | `low`, `medium` oder `high` nur mit `word_boosting=true` | `medium` |
 | `prompt` | String | Nein | Wörterbuch + Ersetzungsregeln, siehe [unten](#wörterbuch-und-ersetzungsregeln-prompt) | — |
 | `response_format` | String | Nein | `json`, `verbose_json`, `text`, `srt`, `vtt` | `json` |
 | `diarize` | Bool | Nein | Sprechererkennung (benötigt `HF_TOKEN`) | `false` |
@@ -125,6 +127,12 @@ Der `prompt`-Parameter transportiert ein kommagetrenntes Wörterbuch. Die lokale
 ```
 prompt=Jannik Baader, IuK, Erika Mustermann, Doppelpunkt=:, mfg=mit freundlichen Grüßen
 ```
+
+### [Word Boosting mit Parakeet](api-reference.md#word-boosting-mit-parakeet)
+
+Die Gewichtung funktioniert auch auf CPU. Parakeet TDT nutzt den Boosting Tree von NeMo. Parakeet ONNX (Ultra und Redux) nutzt die Hotwords von sherpa-onnx mit `modified_beam_search`. Die erste gewichtete Anfrage lädt einen zusätzlichen Decoder, der für eine Stärke im Speicher bleibt. Wörterlisten gelten jeweils für einen Auftrag. Eine hohe Gewichtung kann zu falschen Treffern führen.
+
+Pro Auftrag werden höchstens 200 einfache Begriffe mit jeweils bis zu 100 Zeichen und insgesamt bis zu 4096 Zeichen gewichtet. Regeln, Einträge mit Steuerzeichen oder reservierten Zeichen wie `/`, `:`, `#`, `<`, `>` und `$` sowie überzählige Begriffe bleiben der Nachkorrektur vorbehalten.
 
 ---
 

@@ -256,6 +256,26 @@ class Group(db.Model):
 
 
 TRANSCRIPT_MODES = ('verbatim', 'clean')
+BOOSTING_STRENGTHS = ('low', 'medium', 'high')
+
+
+def resolve_boosting(model, form):
+    """Snapshot one preset for the job. None means normal decoding."""
+    enabled = bool(model and model.provider == 'whisper_local' and model.supports_prompt
+                   and model.word_boosting and not model.supports_transcript_mode)
+    requested = form.get('word_boosting', str(enabled)).strip().lower()
+    if requested not in ('true', 'false'):
+        raise ValueError('Invalid word_boosting')
+    if requested == 'false':
+        if 'boosting_strength' in form:
+            raise ValueError('Boosting is disabled')
+        return None
+    if not enabled:
+        raise ValueError('Word boosting is disabled for this model')
+    strength = form.get('boosting_strength', model.boosting_strength).strip().lower()
+    if strength not in BOOSTING_STRENGTHS:
+        raise ValueError('Invalid boosting_strength')
+    return strength
 
 
 def resolve_transcript_mode(model, requested):
@@ -283,6 +303,8 @@ class SpeechModel(db.Model):
     azure_api_version = db.Column(db.String(50))
     speaker_mode = db.Column(db.String(10), default='single')
     supports_prompt = db.Column(db.Boolean, default=True)
+    word_boosting = db.Column(db.Boolean, nullable=False, default=False)
+    boosting_strength = db.Column(db.String(10), nullable=False, default='medium')
     supports_transcript_mode = db.Column(db.Boolean, nullable=False, default=False)
     default_transcript_mode = db.Column(db.String(10), nullable=False, default='verbatim')
     supports_timestamps = db.Column(db.Boolean, default=True)
@@ -331,6 +353,7 @@ class Job(db.Model):
     text_model_id = db.Column(db.Integer, db.ForeignKey('text_models.id'))
     language = db.Column(db.String(10))
     transcript_mode = db.Column(db.String(10))
+    boosting_strength = db.Column(db.String(10))
     multi_speaker = db.Column(db.Boolean, default=False)
     input_text = db.Column(db.Text)
     result_text = db.Column(db.Text)
@@ -367,6 +390,7 @@ class Meeting(db.Model):
     text_model_id = db.Column(db.Integer, db.ForeignKey('text_models.id'))
     language = db.Column(db.String(10))
     transcript_mode = db.Column(db.String(10))
+    boosting_strength = db.Column(db.String(10))
     result_text = db.Column(db.Text)
     diarized_segments = db.Column(db.Text)
     summary_text = db.Column(db.Text)
@@ -398,6 +422,7 @@ class Dictation(db.Model):
     speech_model_id = db.Column(db.Integer, db.ForeignKey('speech_models.id'))
     language = db.Column(db.String(10))
     transcript_mode = db.Column(db.String(10))
+    boosting_strength = db.Column(db.String(10))
     result_text = db.Column(db.Text)
     diarized_segments = db.Column(db.Text)
     error_message = db.Column(db.Text)

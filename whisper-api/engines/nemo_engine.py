@@ -3,9 +3,12 @@ import os
 import subprocess
 import tempfile
 from typing import Optional, Callable
+from contextlib import contextmanager
+from copy import deepcopy
 
 from .base import Engine, TranscriptionResult
 from .dictionary import apply_dictionary, parse_prompt
+from .boosting import NEMO_ALPHA, boost_phrases
 
 logger = logging.getLogger("whisper-api.engine.nemo")
 
@@ -251,6 +254,7 @@ class NeMoEngine(Engine):
     """NVIDIA NeMo ASR engine (Parakeet family)."""
 
     name = "nemo"
+    supports_word_boosting = True
     supports_alignment = False
     supports_diarization = True
 
@@ -453,6 +457,37 @@ class NeMoEngine(Engine):
         )
         return self._diarize_pipeline
 
+    @contextmanager
+    def _boost_decoder(self, phrases, strength):
+        """One decoder for all chunks, scoped to the transcription lock in the API."""
+        if not phrases:
+            yield
+            return
+        from omegaconf import OmegaConf
+
+        model = self._model
+        original = deepcopy(model.cfg.decoding)
+        config = OmegaConf.merge(OmegaConf.to_container(original), {
+            "strategy": "greedy_batch",
+            "compute_timestamps": True,
+            "greedy": {
+                "loop_labels": True,
+                "boosting_tree": {"key_phrases_list": phrases},
+                "boosting_tree_alpha": NEMO_ALPHA[strength],
+            },
+        })
+        try:
+            model.change_decoding_strategy(config, verbose=False)
+            yield
+        finally:
+            # Even after a timeout the API holds the lock until we leave this block.
+            try:
+                model.change_decoding_strategy(original, verbose=False)
+            except Exception:
+                # A partially restored decoder must never serve another user's audio.
+                self._model = None
+                raise
+
     def transcribe(
         self,
         audio_path: str,
@@ -460,6 +495,7 @@ class NeMoEngine(Engine):
         enable_diarize: bool = False,
         prompt: Optional[str] = None,
         progress_cb: Optional[Callable[[int, str], None]] = None,
+        *, boosting_strength: Optional[str] = None,
     ) -> TranscriptionResult:
         if self._model is None:
             self.load()
@@ -477,14 +513,16 @@ class NeMoEngine(Engine):
         # (batch, time). Cheap and format-agnostic — any container works.
         mono_path, is_tmp = _to_mono_wav(audio_path)
         try:
+            dict_words = parse_prompt(prompt)
+            phrases = boost_phrases(dict_words) if boosting_strength else []
             duration = _wav_duration_secs(mono_path)
-            if duration is not None and duration > _CHUNK_SECS:
-                text, words = self._transcribe_chunked(mono_path, duration, _prog)
-            else:
-                text, words = self._transcribe_one(mono_path)
+            with self._boost_decoder(phrases, boosting_strength):
+                if duration is not None and duration > _CHUNK_SECS:
+                    text, words = self._transcribe_chunked(mono_path, duration, _prog)
+                else:
+                    text, words = self._transcribe_one(mono_path)
             _prog(70, "postprocess")
 
-            dict_words = parse_prompt(prompt) if prompt else []
             if dict_words and words:
                 replacements = apply_dictionary(words, dict_words)
                 if replacements:

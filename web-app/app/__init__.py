@@ -153,10 +153,12 @@ def _apply_migrations():
         if _has_table('speech_models') and not _has_column('speech_models', 'speaker_mode'):
             _safe_execute(conn, "ALTER TABLE speech_models ADD COLUMN speaker_mode VARCHAR(10) DEFAULT 'single'")
 
-        # Store the selected mode separately from the editable model default.
+        # Snapshot speech options independently of later edits to model defaults.
         for table in ('jobs', 'meetings', 'dictations'):
-            if _has_table(table) and not _has_column(table, 'transcript_mode'):
-                _safe_execute(conn, f"ALTER TABLE {table} ADD COLUMN transcript_mode VARCHAR(10)")
+            if _has_table(table):
+                for column in ('transcript_mode', 'boosting_strength'):
+                    if not _has_column(table, column):
+                        _safe_execute(conn, f"ALTER TABLE {table} ADD COLUMN {column} VARCHAR(10)")
 
         # Jobs
         if _has_table('jobs'):
@@ -208,6 +210,10 @@ def _apply_migrations():
 
         # Speech models: capability flags
         if _has_table('speech_models'):
+            if not _has_column('speech_models', 'word_boosting'):
+                _safe_execute(conn, "ALTER TABLE speech_models ADD COLUMN word_boosting BOOLEAN NOT NULL DEFAULT FALSE")
+            if not _has_column('speech_models', 'boosting_strength'):
+                _safe_execute(conn, "ALTER TABLE speech_models ADD COLUMN boosting_strength VARCHAR(10) NOT NULL DEFAULT 'medium'")
             if not _has_column('speech_models', 'supports_transcript_mode'):
                 _safe_execute(conn, "ALTER TABLE speech_models ADD COLUMN supports_transcript_mode BOOLEAN NOT NULL DEFAULT FALSE")
             if not _has_column('speech_models', 'default_transcript_mode'):

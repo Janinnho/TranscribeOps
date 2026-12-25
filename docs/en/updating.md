@@ -6,6 +6,14 @@ Database migrations run automatically on app start — both for the web app (`_a
 
 ---
 
+## Release notes 1.6.2
+
+Parakeet can prioritize dictionary terms during recognition. [Word boosting](api-reference.md#parakeet-word-boosting) defaults to off and can be enabled per speech model.
+
+Rebuild and update the Model API, web app and worker images together. The web app adds the database columns at startup. Dependency updates include NeMo 3.1 and Transformers 5. Model management renders status messages as text and the API keeps internal error details private.
+
+---
+
 ## Release notes 1.6.1
 
 Cohere Transcribe 2 and Nano now support Verbatim (`verbatim`) and Clean (`clean`) in the web app and [both APIs](api-reference.md#transcript-mode).
