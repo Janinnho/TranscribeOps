@@ -107,9 +107,13 @@ const AdminUI = (() => {
 
   async function pollDownload(dlId, row) {
     const statusCell = row.querySelector(".dl-status");
-    statusCell.innerHTML = '<progress value="0" max="100"></progress> <span class="progress-label">0%</span>';
-    const progressEl = statusCell.querySelector("progress");
-    const labelEl = statusCell.querySelector(".progress-label");
+    const progressEl = document.createElement('progress');
+    progressEl.max = 100;
+    progressEl.value = 0;
+    const labelEl = document.createElement('span');
+    labelEl.className = 'progress-label';
+    labelEl.textContent = '0%';
+    statusCell.replaceChildren(progressEl, ' ', labelEl);
 
     while (true) {
       await new Promise(r => setTimeout(r, 2000));
@@ -124,7 +128,10 @@ const AdminUI = (() => {
 
       if (dl.status === "done") { location.reload(); return; }
       if (dl.status === "failed") {
-        statusCell.innerHTML = `<span class="pill pill-red">${window.tr("Error")}</span> ${dl.error || ""}`;
+        const badge = document.createElement('span');
+        badge.className = 'pill pill-red';
+        badge.textContent = window.tr('Error');
+        statusCell.replaceChildren(badge, ' ', dl.error || '');
         return;
       }
     }
@@ -206,7 +213,7 @@ const AdminUI = (() => {
     }));
 
     function refilterModels(currentValue) {
-      modelSel.innerHTML = "";
+      modelSel.replaceChildren();
       allModels.filter(o => o.engine === engineSel.value).forEach(o => {
         const opt = document.createElement("option");
         opt.value = o.value; opt.textContent = o.label; opt.dataset.engine = o.engine;
@@ -330,7 +337,7 @@ const AdminUI = (() => {
     const origOptions = [...modelSel.options].map(o => ({ value: o.value, label: o.textContent, engine: o.dataset.engine }));
     function refilter() {
       updateComputeTypes(form);
-      modelSel.innerHTML = "";
+      modelSel.replaceChildren();
       origOptions.filter(o => o.engine === engineSel.value).forEach(o => {
         const opt = document.createElement("option");
         opt.value = o.value; opt.textContent = o.label; opt.dataset.engine = o.engine;

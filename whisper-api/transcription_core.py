@@ -18,6 +18,9 @@ from engines import EngineUnavailable, InvalidTranscriptionRequest
 
 logger = logging.getLogger("whisper-api.core")
 
+_INVALID_REQUEST = "Invalid transcription request. Check the audio and model options."
+_ENGINE_UNAVAILABLE = "Transcription engine unavailable. Please try again later."
+
 # The upload filename is client-controlled; only a plain extension may reach
 # NamedTemporaryFile(suffix=...).
 _SAFE_SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
@@ -183,7 +186,7 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
                     entry["completed_at"] = time.time()
         except Exception as e:
             if isinstance(e, (EngineUnavailable, InvalidTranscriptionRequest)):
-                msg = str(e)  # our own crafted message, safe for clients
+                msg = _ENGINE_UNAVAILABLE if isinstance(e, EngineUnavailable) else _INVALID_REQUEST
                 logger.info("Async transcription rejected: %s", e)
             else:
                 # Same rule as the sync path: no raw exception text to clients.
@@ -270,14 +273,11 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
 
         def _error_response(e: Exception):
             if isinstance(e, InvalidTranscriptionRequest):
-                return jsonify({"error": {"message": str(e), "type": "invalid_request"}}), 400
+                return jsonify({"error": {"message": _INVALID_REQUEST, "type": "invalid_request"}}), 400
             if isinstance(e, EngineUnavailable):
-                # Reload in flight or load never succeeded — distinguishable
-                # from a real server error so clients can retry. The message
-                # is one of our own crafted strings, never raw exception text.
                 logger.info("Transcription rejected: engine temporarily unavailable (%s)", e)
                 return (
-                    jsonify({"error": {"message": str(e), "type": "engine_unavailable"}}),
+                    jsonify({"error": {"message": _ENGINE_UNAVAILABLE, "type": "engine_unavailable"}}),
                     503,
                     {"Retry-After": "10"},
                 )
