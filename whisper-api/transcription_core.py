@@ -15,6 +15,7 @@ from typing import Callable
 from flask import Flask, request, jsonify
 
 from engines import EngineUnavailable, InvalidTranscriptionRequest
+from engines.boosting import resolve_boosting
 
 logger = logging.getLogger("whisper-api.core")
 
@@ -232,6 +233,16 @@ def register_routes(app: Flask, engine, auth_fn: Callable[[], bool], model_alias
         # Aliases have already been routed to the worker owning the model.
         # Reject invalid modes before writing files or creating async tasks.
         options = {}
+        if "word_boosting" in request.form or "boosting_strength" in request.form:
+            try:
+                strength = resolve_boosting(request.form, engine.supports_word_boosting)
+            except InvalidTranscriptionRequest:
+                return jsonify({"error": {
+                    "message": "Use word_boosting=true on Parakeet with optional boosting_strength low, medium or high, or word_boosting=false alone.",
+                    "type": "invalid_request",
+                }}), 400
+            if strength:
+                options["boosting_strength"] = strength
         if "transcript_mode" in request.form:
             mode = request.form["transcript_mode"].strip().lower()
             modes = engine.transcript_modes

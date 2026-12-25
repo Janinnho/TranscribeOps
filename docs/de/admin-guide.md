@@ -165,6 +165,7 @@ Wenn eine Gruppe als **Standardgruppe** markiert ist, werden neue SSO-Benutzer a
 | **Unterstützt Prompt** | Wörterbuch-Einträge als Prompt übergeben |
 | **Unterstützt Zeitstempel** | Segment-Zeitstempel im Ergebnis (verbose_json) |
 | **Unterstützt Sprechertrennung** | Diarization (Sprechererkennung) |
+| **Word Boosting (Parakeet)** | Aktiviere zuerst **Wörterbuch / Prompt** für ein lokales Parakeet-Modell. Die Gewichtung ist standardmäßig aus. Beginne mit **Mittel**. Wähle **Niedrig**, falls die Erkennung zu oft Wörterbuchbegriffe einfügt, oder **Hoch** für schwer erkennbare Namen. ONNX benötigt zusätzlichen Arbeitsspeicher. |
 | **Transkriptionsmodus** | Aktiviert die Auswahl „Wortgetreu“ oder „Bereinigt“ für Cohere Transcribe 2 und Nano am lokalen Whisper-Server. |
 | **Standardmodus für Transkriptionen** | Vorgabe für Uploads, Meetings, Diktate und die [Web-App-API](api-reference.md#transkriptionsmodus). Eine Auswahl pro Auftrag hat Vorrang. |
 

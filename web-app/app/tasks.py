@@ -238,6 +238,7 @@ def _run_speech_processing(record, multi_speaker=False, audio_path=None):
         result = _call_speech_api(speech_model, file_path, record.language,
                                   multi_speaker, original_filename=record.original_filename,
                                   dictionary_prompt=dictionary_prompt, transcript_mode=record.transcript_mode,
+                                  boosting_strength=record.boosting_strength,
                                   progress_callback=progress_callback)
 
         if isinstance(result, dict) and 'segments' in result:
@@ -424,7 +425,8 @@ def format_transcription_result(result, response_format='json'):
 
 @celery.task(bind=True, max_retries=None)
 def process_api_transcription(self, task_id, file_path, original_filename,
-                              speech_model_id, user_id, language, prompt, response_format, transcript_mode=None):
+                              speech_model_id, user_id, language, prompt, response_format,
+                              transcript_mode=None, boosting_strength=None):
     """Async transcription for the /v1 API. Ephemeral: state lives in Redis, no DB record."""
     if not _acquire_slot('speech', speech_model_id):
         # Give up once the task's Redis state has expired or its 24h window
@@ -460,6 +462,7 @@ def process_api_transcription(self, task_id, file_path, original_filename,
                     multi_speaker=bool(model.supports_diarize),
                     original_filename=original_filename,
                     dictionary_prompt=merged_prompt, transcript_mode=transcript_mode,
+                    boosting_strength=boosting_strength,
                     progress_callback=lambda p: _api_task_update(task_id, progress=int(p)),
                 )
             except Exception:
@@ -927,7 +930,7 @@ def _extract_speaker_references(file_path, result, max_refs=5, clip_duration=5):
     return refs
 
 
-def _local_speech_data(model, language, dictionary_prompt, transcript_mode):
+def _local_speech_data(model, language, dictionary_prompt, transcript_mode, boosting_strength=None):
     data = {'model': model.model_id or 'whisper-1'}
     if model.supports_diarize or model.supports_timestamps:
         data['response_format'] = 'verbose_json'
@@ -937,19 +940,21 @@ def _local_speech_data(model, language, dictionary_prompt, transcript_mode):
         data['language'] = language
     if dictionary_prompt and model.supports_prompt:
         data['prompt'] = dictionary_prompt
+        if boosting_strength:
+            data.update(word_boosting='true', boosting_strength=boosting_strength)
     if transcript_mode is not None:
         data['transcript_mode'] = transcript_mode
     return data
 
 
 def _whisper_local_async(model, file_path, language=None, original_filename=None, dictionary_prompt=None,
-                         progress_callback=None, transcript_mode=None):
+                         progress_callback=None, transcript_mode=None, boosting_strength=None):
     """Call local WhisperX API in async mode and poll for progress."""
     url = model.endpoint_url
     filename, mime = _get_file_info(file_path, original_filename)
     with open(file_path, 'rb') as f:
         files = {'file': (filename, f, mime)}
-        data = _local_speech_data(model, language, dictionary_prompt, transcript_mode)
+        data = _local_speech_data(model, language, dictionary_prompt, transcript_mode, boosting_strength)
         data['async'] = 'true'
         headers = {}
         if model.api_key:
@@ -999,7 +1004,7 @@ def _whisper_local_async(model, file_path, language=None, original_filename=None
 
 
 def _call_speech_api(model, file_path, language=None, multi_speaker=False, original_filename=None,
-                     dictionary_prompt=None, progress_callback=None, transcript_mode=None):
+                     dictionary_prompt=None, progress_callback=None, transcript_mode=None, boosting_strength=None):
     import logging
     logger = logging.getLogger('transcribeops.tasks')
 
@@ -1036,7 +1041,8 @@ def _call_speech_api(model, file_path, language=None, multi_speaker=False, origi
                                 progress_callback(_base + int(sub_pct * _size / 100))
 
                         r = _whisper_local_async(model, chunk_path, language, chunk_filename, dictionary_prompt,
-                                                 progress_callback=chunk_progress, transcript_mode=transcript_mode)
+                                                 progress_callback=chunk_progress, transcript_mode=transcript_mode,
+                                                 boosting_strength=boosting_strength)
                     else:
                         if i == 0 or not use_refs:
                             r = _call_speech_api_single(model, chunk_path, language, chunk_filename, dictionary_prompt)
@@ -1066,7 +1072,8 @@ def _call_speech_api(model, file_path, language=None, multi_speaker=False, origi
     # Single chunk
     if model.provider == 'whisper_local':
         return _whisper_local_async(model, file_path, language, original_filename, dictionary_prompt,
-                                    progress_callback=progress_callback, transcript_mode=transcript_mode)
+                                    progress_callback=progress_callback, transcript_mode=transcript_mode,
+                                    boosting_strength=boosting_strength)
 
     result = _call_speech_api_single(model, file_path, language, original_filename, dictionary_prompt)
     if progress_callback:
@@ -1075,9 +1082,9 @@ def _call_speech_api(model, file_path, language=None, multi_speaker=False, origi
 
 
 def _call_speech_api_single(model, file_path, language=None, original_filename=None, dictionary_prompt=None,
-                            speaker_references=None, transcript_mode=None):
+                            speaker_references=None, transcript_mode=None, boosting_strength=None):
     if model.provider == 'whisper_local':
-        return _whisper_local(model, file_path, language, original_filename, dictionary_prompt, transcript_mode)
+        return _whisper_local(model, file_path, language, original_filename, dictionary_prompt, transcript_mode, boosting_strength)
     elif model.provider == 'openai':
         return _openai_speech(model, file_path, language, original_filename, dictionary_prompt, speaker_references=speaker_references)
     elif model.provider == 'azure':
@@ -1101,12 +1108,12 @@ def _get_file_info(file_path, original_filename):
 
 
 def _whisper_local(model, file_path, language=None, original_filename=None, dictionary_prompt=None,
-                   transcript_mode=None):
+                   transcript_mode=None, boosting_strength=None):
     url = model.endpoint_url
     filename, mime = _get_file_info(file_path, original_filename)
     with open(file_path, 'rb') as f:
         files = {'file': (filename, f, mime)}
-        data = _local_speech_data(model, language, dictionary_prompt, transcript_mode)
+        data = _local_speech_data(model, language, dictionary_prompt, transcript_mode, boosting_strength)
         headers = {}
         if model.api_key:
             headers['Authorization'] = f'Bearer {model.api_key}'

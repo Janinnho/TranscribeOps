@@ -63,6 +63,7 @@
   -F file=@aufnahme.mp3 \
   -F model="{{ speech_models[0].name if speech_models else 'Local Whisper' }}"</code></pre>
                 <ul class="small text-muted mb-2">
+                    <li><code>word_boosting</code> — <code>true</code> / <code>false</code>, <code>boosting_strength</code> — <code>low</code> / <code>medium</code> / <code>high</code> {{ _('(optional for enabled Parakeet models)') }}</li>
                     <li><code>transcript_mode</code> — <code>verbatim</code> / <code>clean</code> {{ _('(optional for enabled models, otherwise omit)') }}</li>
                     <li><code>language</code> — {{ _('optional, e.g. "de"') }}</li>
                     <li><code>prompt</code> — {{ _('optional, additional spellings (comma-separated); merged with your dictionary') }}</li>
@@ -87,6 +88,9 @@
                         {% for m in speech_models %}
                         <tr>
                             <td><code>{{ m.name }}</code>
+                                {% if m.word_boosting %}
+                                <small class="d-block text-muted">{{ _('Word boosting') }} · <code>{{ m.boosting_strength }}</code></small>
+                                {% endif %}
                                 {% if m.supports_transcript_mode %}
                                 <small class="d-block text-muted">{{ _('Default transcript mode') }} · <code>{{ m.default_transcript_mode }}</code></small>
                                 {% endif %}

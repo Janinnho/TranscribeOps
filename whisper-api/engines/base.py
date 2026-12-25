@@ -38,6 +38,7 @@ class Engine(ABC):
     supports_diarization: bool = False
     # Engines declaring modes accept the transcript_mode keyword on transcribe().
     transcript_modes: tuple[str, ...] = ()
+    supports_word_boosting = False
 
     def __init__(self, model: str, device: str, compute_type: str, hf_token: str = "", batch_size: int = 16):
         self.model = model

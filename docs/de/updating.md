@@ -6,6 +6,14 @@ Datenbank-Migrationen laufen automatisch beim App-Start — sowohl für die Web-
 
 ---
 
+## Versionshinweise 1.6.2
+
+Parakeet kann Wörterbuchbegriffe bereits bei der Erkennung bevorzugen. [Word Boosting](api-reference.md#word-boosting-mit-parakeet) ist standardmäßig deaktiviert und lässt sich pro Sprachmodell freischalten.
+
+Erstelle die Images für Modell-API, Web-App und Worker neu und aktualisiere sie gemeinsam. Die Web-App ergänzt die Datenbankspalten beim Start automatisch. Die Abhängigkeiten enthalten unter anderem NeMo 3.1 und Transformers 5. Die Modellverwaltung gibt Statusmeldungen als Text aus und die API schützt interne Fehlerdetails.
+
+---
+
 ## Versionshinweise 1.6.1
 
 Cohere Transcribe 2 und Nano unterstützen jetzt „Wortgetreu“ (`verbatim`) und „Bereinigt“ (`clean`) in der Web-App und in [beiden APIs](api-reference.md#transkriptionsmodus).

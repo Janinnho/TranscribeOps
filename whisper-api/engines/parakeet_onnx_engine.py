@@ -30,6 +30,7 @@ Long audio is cut into short windows. Parakeet's encoder attention grows
 with the square of the recording, and these ONNX graphs are the ones
 captioning tools run in 20–30 s windows — not NeMo's 300 s slices.
 """
+from contextlib import contextmanager
 import inspect
 import logging
 import os
@@ -43,6 +44,7 @@ import numpy as np
 
 from .base import Engine, TranscriptionResult
 from .dictionary import apply_dictionary, parse_prompt
+from .boosting import SHERPA_SCORE, boost_phrases
 from .nemo_engine import _diarize_words, _segments_from_words
 
 logger = logging.getLogger("whisper-api.engine.parakeet_onnx")
@@ -546,10 +548,33 @@ def _log_phases(duration: float, convert_s: float, decode_s: float, diarize_s: f
     )
 
 
+@contextmanager
+def _bpe_vocab(tokens):
+    """Use the packaged SentencePiece vocabulary or its BPE merge order.
+
+    Some sherpa Parakeet exports ship only tokens.txt. NeMo BPE ids follow
+    merge priority, so monotonically decreasing scores recover the ranking.
+    The recognizer reads the vocabulary during construction.
+    """
+    vocab = os.path.join(os.path.dirname(tokens), "bpe.vocab")
+    if os.path.isfile(vocab):
+        yield vocab
+        return
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".vocab") as tmp:
+        with open(tokens, encoding="utf-8") as source:
+            for row in source:
+                piece, index = row.rstrip().rsplit(maxsplit=1)
+                if piece != "<blk>":
+                    tmp.write(f"{piece}\t{-int(index)}.0\n")
+        tmp.flush()
+        yield tmp.name
+
+
 class ParakeetOnnxEngine(Engine):
     """sherpa-onnx engine for Moondream Parakeet Ultra and Parakeet Redux."""
 
     name = "parakeet_onnx"
+    supports_word_boosting = True
     supports_alignment = False
     # Word times are real, so pyannote can label them the same way NeMo does.
     # The CPU sherpa wheel does not change that: diarization is still torch.
@@ -558,10 +583,12 @@ class ParakeetOnnxEngine(Engine):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._recognizer = None
+        self._beam_recognizer = None
+        self._beam_strength = None
         self._bundle: Optional[dict] = None
         self._diarize_pipeline = None
 
-    def _build_recognizer(self, provider: str):
+    def _build_recognizer(self, provider: str, strength=None):
         import sherpa_onnx
         kwargs = {
             "encoder": self._bundle["encoder"],
@@ -588,7 +615,22 @@ class ParakeetOnnxEngine(Engine):
                 "Diese sherpa-onnx-Version kann model_type='nemo_transducer' nicht setzen. "
                 "Benötigt wird sherpa-onnx 1.13.8 (Parakeet-TDT-Metadaten)."
             )
+        if strength:
+            with _bpe_vocab(self._bundle["tokens"]) as vocab:
+                accepted.update(decoding_method="modified_beam_search", modeling_unit="bpe",
+                                bpe_vocab=vocab, hotwords_score=SHERPA_SCORE[strength])
+                return sherpa_onnx.OfflineRecognizer.from_transducer(**accepted)
         return sherpa_onnx.OfflineRecognizer.from_transducer(**accepted)
+
+    def _beam_decoder(self, strength):
+        # Keep at most one extra model, independent of dictionary or user.
+        # The API serializes access, and only the per-audio stream sees terms.
+        if self._beam_recognizer is None or self._beam_strength != strength:
+            self._beam_recognizer = None
+            provider = "cuda" if self.device.startswith("cuda") else "cpu"
+            self._beam_recognizer = self._build_recognizer(provider, strength)
+            self._beam_strength = strength
+        return self._beam_recognizer
 
     def load(self) -> None:
         try:
@@ -601,6 +643,7 @@ class ParakeetOnnxEngine(Engine):
                 "WhisperX-/NeMo-Pins nicht."
             ) from e
 
+        self._beam_recognizer = None
         self._bundle = locate_bundle(self.model, token=self.hf_token)
         provider, note = resolve_provider(
             self.device,
@@ -632,15 +675,16 @@ class ParakeetOnnxEngine(Engine):
             self._recognizer = self._build_recognizer("cpu")
         logger.info("parakeet_onnx model '%s' loaded.", self.model)
 
-    def _decode_samples(self, rate: int, samples) -> tuple[str, list[dict]]:
+    def _decode_samples(self, rate: int, samples, *, strength=None, hotwords=None) -> tuple[str, list[dict]]:
         # ``samples`` is a float32 numpy array. sherpa-onnx 1.13.8 takes
         # std::vector<float>; pybind copies the array. A Python list of
         # one float per sample is the path this replaced.
         if samples is None or len(samples) == 0:
             return "", []
-        stream = self._recognizer.create_stream()
+        recognizer = self._beam_decoder(strength) if hotwords else self._recognizer
+        stream = recognizer.create_stream(hotwords=hotwords) if hotwords else recognizer.create_stream()
         stream.accept_waveform(rate, samples)
-        self._recognizer.decode_stream(stream)
+        recognizer.decode_stream(stream)
         result = stream.result
         text = (getattr(result, "text", "") or "").strip()
         tokens = list(getattr(result, "tokens", []) or [])
@@ -650,7 +694,7 @@ class ParakeetOnnxEngine(Engine):
             text = " ".join(word["word"] for word in words)
         return text, words
 
-    def _transcribe_chunked(self, samples: np.ndarray, rate: int, duration: float, prog) -> tuple[str, list[dict]]:
+    def _transcribe_chunked(self, samples: np.ndarray, rate: int, duration: float, prog, **options) -> tuple[str, list[dict]]:
         chunk, overlap = _chunk_params()
         starts: list[float] = []
         cursor = 0.0
@@ -669,7 +713,7 @@ class ParakeetOnnxEngine(Engine):
         for index, start in enumerate(starts):
             length = min(chunk + overlap, max(0.0, duration - start))
             window = _window_f32(samples, rate, start, length)
-            text, words = self._decode_samples(rate, window)
+            text, words = self._decode_samples(rate, window, **options)
             for word in words:
                 word["start"] += start
                 word["end"] += start
@@ -705,6 +749,7 @@ class ParakeetOnnxEngine(Engine):
         enable_diarize: bool = False,
         prompt: Optional[str] = None,
         progress_cb: Optional[Callable[[int, str], None]] = None,
+        *, boosting_strength: Optional[str] = None,
     ) -> TranscriptionResult:
         if self._recognizer is None:
             self.load()
@@ -731,15 +776,17 @@ class ParakeetOnnxEngine(Engine):
             finally:
                 convert_s = time.perf_counter() - t_convert
             chunk, _overlap = _chunk_params()
+            dict_words = parse_prompt(prompt)
+            phrases = boost_phrases(dict_words) if boosting_strength else []
+            options = {"strength": boosting_strength, "hotwords": "/".join(phrases)} if phrases else {}
             t_decode = time.perf_counter()
             try:
                 if duration > chunk:
-                    text, words = self._transcribe_chunked(samples, rate, duration, _prog)
+                    text, words = self._transcribe_chunked(samples, rate, duration, _prog, **options)
                 else:
-                    text, words = self._decode_samples(rate, samples)
+                    text, words = self._decode_samples(rate, samples, **options)
                 _prog(70, "postprocess")
 
-                dict_words = parse_prompt(prompt) if prompt else []
                 if dict_words and words:
                     replacements = apply_dictionary(words, dict_words)
                     if replacements:

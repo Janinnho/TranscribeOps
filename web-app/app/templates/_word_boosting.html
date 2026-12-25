@@ -1,0 +1,19 @@
+{% macro settings(model=none) %}
+{% set key = model.id if model else 'new' %}
+<fieldset class="mb-3" data-boost-settings>
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="word_boosting" id="wordBoost-{{ key }}"
+               {{ 'checked' if model and model.word_boosting }}>
+        <label class="form-check-label" for="wordBoost-{{ key }}">{{ _('Word boosting (Parakeet)') }}</label>
+    </div>
+    <div class="ms-4 mt-2" data-boost-options>
+        <label class="form-label" for="boostStrength-{{ key }}">{{ _('Boosting strength') }}</label>
+        <select class="form-select form-select-sm" id="boostStrength-{{ key }}" name="boosting_strength">
+            {% for value, label in [('low', _('Low')), ('medium', _('Medium')), ('high', _('High'))] %}
+            <option value="{{ value }}" {{ 'selected' if (model.boosting_strength if model else 'medium') == value }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <div class="form-text">{{ _('Prioritize dictionary terms during recognition. High settings may introduce incorrect words. ONNX uses more memory.') }}</div>
+    </div>
+</fieldset>
+{% endmacro %}

@@ -4,6 +4,7 @@ Die Web-App bietet eine OpenAI-kompatible API unter `/v1` und die sitzungsbasier
 
 ## Inhaltsverzeichnis
 
+- [Word Boosting mit Parakeet](#word-boosting-mit-parakeet)
 - [Transkriptionsmodus](#transkriptionsmodus)
 - [Authentifizierung](#authentifizierung)
 - [Datei-Upload](#datei-upload)
@@ -14,6 +15,33 @@ Die Web-App bietet eine OpenAI-kompatible API unter `/v1` und die sitzungsbasier
 - [Wörterbuch](#wörterbuch)
 - [KI-Chat](#ki-chat)
 - [Fehlerbehandlung](#fehlerbehandlung)
+
+---
+
+## Word Boosting mit Parakeet
+
+Seit 1.6.2 kann Parakeet Eigennamen und Fachbegriffe bereits bei der Erkennung bevorzugen. Ohne geeignete Begriffe läuft die normale Erkennung. Die Wörterbuchkorrektur und Regeln wie `mfg=mit freundlichen Grüßen` greifen weiterhin erst danach.
+
+**Web-App** (Port 5000) – Aktiviere beim lokalen Parakeet-Modell unter **Admin → Sprachmodelle** die Optionen **Wörterbuch / Prompt** und **Word Boosting (Parakeet)**. Die Web-App kombiniert dein persönliches Wörterbuch mit dem optionalen `prompt`. Ohne weitere Angaben gilt die Stärke des Modells. Du kannst sie pro Anfrage ändern oder die Gewichtung mit `word_boosting=false` ohne Stärke abschalten.
+
+```bash
+curl http://localhost:5000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $API_KEY" \
+  -F "file=@meeting.wav" -F "model=Parakeet" \
+  -F "prompt=Erika Mustermann, IuK" -F "boosting_strength=low"
+```
+
+**[Modell-API](whisper-api.md)** (Port 8000) – Direkt am Backend ist die Gewichtung standardmäßig aus. Übergib die Begriffe im `prompt` und setze `word_boosting=true`. Ohne Angabe der Stärke gilt `medium`.
+
+```bash
+curl http://localhost:8000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $WHISPER_API_KEY" \
+  -F "file=@meeting.wav" -F "model=parakeet-v3" \
+  -F "prompt=Erika Mustermann, IuK, mfg=mit freundlichen Grüßen" \
+  -F "word_boosting=true" -F "boosting_strength=medium"
+```
+
+Ersetze den Modellnamen der Web-App und den Instanznamen im Backend durch deine eigenen. Die Stufen `low`, `medium` und `high` gelten für alle Abschnitte einer Aufnahme, auch bei `async=true`. Ungültige Kombinationen und die Aktivierung bei nicht unterstützten Modellen führen zu HTTP 400.
 
 ---
 
@@ -74,6 +102,8 @@ Lädt eine Audiodatei hoch und startet die Transkription.
 |-----------|-----|---------|-------------|
 | `file` | File | Ja | Audiodatei |
 | `job_type` | String | Nein | `transcription` (Standard) oder `meeting` |
+| `word_boosting` | Boolean | Nein | Modellvorgabe übernehmen oder mit `false` abschalten. `true` erfordert die Freigabe am Modell. |
+| `boosting_strength` | String | Nein | `low`, `medium` oder `high` bei aktivierter Gewichtung |
 | `transcript_mode` | String | Nein | `verbatim` oder `clean` bei aktivierter Modusauswahl |
 | `speech_model_id` | Integer | Nein | ID des Sprachmodells |
 | `language` | String | Nein | Sprach-Code (z.B. `de`, `en`) |
@@ -107,6 +137,8 @@ Lädt eine Browser-Aufnahme (WebM) hoch und startet die Verarbeitung.
 |-----------|-----|---------|-------------|
 | `audio` | File | Ja | Audio-Aufnahme (WebM) |
 | `job_type` | String | Nein | `dictation` (Standard) oder `meeting` |
+| `word_boosting` | Boolean | Nein | Modellvorgabe übernehmen oder mit `false` abschalten. `true` erfordert die Freigabe am Modell. |
+| `boosting_strength` | String | Nein | `low`, `medium` oder `high` bei aktivierter Gewichtung |
 | `transcript_mode` | String | Nein | `verbatim` oder `clean` bei aktivierter Modusauswahl |
 | `speech_model_id` | Integer | Nein | ID des Sprachmodells |
 | `language` | String | Nein | Sprach-Code |

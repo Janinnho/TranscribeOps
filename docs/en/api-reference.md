@@ -4,6 +4,7 @@ The web app provides an OpenAI-compatible API under `/v1` and a session-based br
 
 ## Table of Contents
 
+- [Parakeet word boosting](#parakeet-word-boosting)
 - [Transcript mode](#transcript-mode)
 - [Authentication](#authentication)
 - [File Upload](#file-upload)
@@ -14,6 +15,33 @@ The web app provides an OpenAI-compatible API under `/v1` and a session-based br
 - [Dictionary](#dictionary)
 - [AI Chat](#ai-chat)
 - [Error Handling](#error-handling)
+
+---
+
+## Parakeet word boosting
+
+Since 1.6.2, Parakeet can prioritize names and technical terms during recognition. With no eligible terms, decoding stays unchanged. Dictionary correction and rules such as `mfg=mit freundlichen Grüßen` still run afterwards.
+
+**Web app** (port 5000) – In **Admin → Speech Models**, enable **Dictionary / Prompt** and **Word boosting (Parakeet)** for your local Parakeet model. The web app combines your personal dictionary with the optional `prompt`. Requests inherit the model's strength. Override it per request or send `word_boosting=false` without a strength to turn boosting off.
+
+```bash
+curl http://localhost:5000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $API_KEY" \
+  -F "file=@meeting.wav" -F "model=Parakeet" \
+  -F "prompt=Erika Mustermann, IuK" -F "boosting_strength=low"
+```
+
+**[Model API](whisper-api.md)** (port 8000) – Direct requests default to boosting off. Supply terms in `prompt` and set `word_boosting=true`. Strength defaults to `medium`.
+
+```bash
+curl http://localhost:8000/v1/audio/transcriptions \
+  -H "Authorization: Bearer $WHISPER_API_KEY" \
+  -F "file=@meeting.wav" -F "model=parakeet-v3" \
+  -F "prompt=Erika Mustermann, IuK, mfg=mit freundlichen Grüßen" \
+  -F "word_boosting=true" -F "boosting_strength=medium"
+```
+
+Replace the web model name and backend instance name with your own. The `low`, `medium` and `high` presets apply to every chunk, including with `async=true`. Invalid combinations and attempts to enable boosting on unsupported models return HTTP 400.
 
 ---
 
@@ -74,6 +102,8 @@ Uploads an audio file and starts the transcription.
 |-----------|------|----------|-------------|
 | `file` | File | Yes | Audio file |
 | `job_type` | String | No | `transcription` (default) or `meeting` |
+| `word_boosting` | Boolean | No | Inherit the model setting or disable with `false`. `true` requires admin enablement. |
+| `boosting_strength` | String | No | `low`, `medium` or `high` when boosting is enabled |
 | `transcript_mode` | String | No | `verbatim` or `clean` when mode selection is enabled |
 | `speech_model_id` | Integer | No | ID of the speech model |
 | `language` | String | No | Language code (e.g. `de`, `en`) |
@@ -107,6 +137,8 @@ Uploads a browser recording (WebM) and starts processing.
 |-----------|------|----------|-------------|
 | `audio` | File | Yes | Audio recording (WebM) |
 | `job_type` | String | No | `dictation` (default) or `meeting` |
+| `word_boosting` | Boolean | No | Inherit the model setting or disable with `false`. `true` requires admin enablement. |
+| `boosting_strength` | String | No | `low`, `medium` or `high` when boosting is enabled |
 | `transcript_mode` | String | No | `verbatim` or `clean` when mode selection is enabled |
 | `speech_model_id` | Integer | No | ID of the speech model |
 | `language` | String | No | Language code |
