@@ -69,7 +69,7 @@ def test_admin_only_offers_downloaded_models_for_main_and_worker(cache, tmp_path
     app = Flask(__name__)
     app.secret_key = "test"
     Babel(app)
-    app.add_url_rule("/lang/<code>", endpoint="set_language", view_func=lambda code: code)
+    app.add_url_rule("/lang/<code>", endpoint="set_language", build_only=True)
     app.register_blueprint(create_admin_blueprint(
         db_path=db_path, admin_password="test", hf_token="", default_device="cpu",
         default_compute_type="int8", port_range="8100-8120",
@@ -80,6 +80,7 @@ def test_admin_only_offers_downloaded_models_for_main_and_worker(cache, tmp_path
         session["admin"] = True
     for page in ("/admin/", "/admin/models"):
         html = client.get(page).get_data(as_text=True)
+        assert f'href="/lang/de?next={page}"' in html
         for model in MODELS:
             assert by_id(model).display_name in html
     assert 'data-engine="cohere"' not in client.get("/admin/instances").get_data(as_text=True)
