@@ -167,7 +167,7 @@ Beide Modelle unterstützen `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`
 
 Mit `response_format=verbose_json` liefert die Engine eigene Wortzeitstempel, für Chinesisch und Japanisch Zeitstempel pro Token. Sie teilt lange Aufnahmen an leisen Stellen in Abschnitte von höchstens 35 Sekunden und verarbeitet bis zu `WHISPER_BATCH_SIZE` Abschnitte gleichzeitig. Bei knappem Speicher diesen Wert reduzieren. Das Wörterbuch (`prompt`) und die optionale Sprechertrennung (`diarize=true`, pyannote mit `HF_TOKEN`) funktionieren wie bei Parakeet.
 
-Die Engine `cohere` lädt die offiziellen Modelle aus dem gemeinsamen Hugging-Face-Cache. Das Docker-Image verwendet dafür einen eigenen Python-Prozess mit Transformers 5 und teilt die vorhandene PyTorch-Installation. Außerhalb von Docker eine separate Python-Umgebung mit `torch==2.8.0`, `torchaudio==2.8.0` und den Paketen aus `whisper-api/requirements-cohere.txt` einrichten und `COHERE_PYTHON` auf deren Python-Interpreter setzen.
+Die Engine `cohere` lädt die offiziellen Modelle aus dem gemeinsamen Hugging-Face-Cache. Cohere läuft als eigener Prozess und verwendet dieselbe Python-Umgebung wie WhisperX und NeMo. Optional kann `COHERE_PYTHON` auf einen separaten Interpreter mit kompatiblem PyTorch, torchaudio und `requirements-cohere.txt` zeigen.
 
 ---
 

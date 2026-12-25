@@ -167,7 +167,7 @@ Both models support `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, 
 
 Use `response_format=verbose_json` for native word timestamps or token timestamps for Chinese and Japanese. The engine splits long recordings at quiet points into clips of up to 35 seconds and processes up to `WHISPER_BATCH_SIZE` clips at once. Reduce this value if memory is limited. Dictionary corrections (`prompt`) and optional speaker diarization (`diarize=true`, pyannote with `HF_TOKEN`) work as with Parakeet.
 
-The `cohere` engine loads the official checkpoints from the shared Hugging Face cache. The Docker image runs Transformers 5 in a dedicated Python process and reuses the existing PyTorch installation. Outside Docker, create a separate environment with `torch==2.8.0`, `torchaudio==2.8.0` and the packages in `whisper-api/requirements-cohere.txt`, then point `COHERE_PYTHON` to its Python executable.
+The `cohere` engine loads the official checkpoints from the shared Hugging Face cache. Cohere runs in a separate process and shares the Python environment with WhisperX and NeMo. Optionally point `COHERE_PYTHON` at another interpreter with compatible PyTorch, torchaudio and `requirements-cohere.txt`.
 
 ---
 

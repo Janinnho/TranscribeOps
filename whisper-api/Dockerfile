@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY requirements.txt requirements-cohere.txt ./
 # sherpa-onnx (Parakeet Ultra/Redux) is in requirements.txt. Its wheel
 # bundles ONNX Runtime and does not replace the torch build below.
 RUN pip install --no-cache-dir -r requirements.txt
@@ -44,10 +44,11 @@ ARG TORCH_INDEX=""
 RUN if [ -n "$TORCH_INDEX" ]; then \
       TORCH_VER="$(python -c 'import torch; print(torch.__version__.split("+")[0])')" && \
       TA_VER="$(python -c 'import torchaudio; print(torchaudio.__version__.split("+")[0])')" && \
+      TV_VER="$(python -c 'from importlib.metadata import version; print(version("torchvision").split("+")[0])')" && \
       echo "Reinstalling torch==$TORCH_VER torchaudio==$TA_VER from $TORCH_INDEX" && \
       pip freeze | grep -viE '^(torch|torchaudio|pytorch-triton)' > /tmp/torch-constraints.txt && \
       pip install --no-cache-dir --force-reinstall -c /tmp/torch-constraints.txt \
-          "torch==$TORCH_VER" "torchaudio==$TA_VER" \
+          "torch==$TORCH_VER" "torchaudio==$TA_VER" "torchvision==$TV_VER" \
           --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple && \
       rm -f /tmp/torch-constraints.txt && \
       python -c "import torch, torchaudio; print('torch', torch.__version__, '| torchaudio', torchaudio.__version__)" && \
@@ -56,25 +57,15 @@ RUN if [ -n "$TORCH_INDEX" ]; then \
       echo "TORCH_INDEX unset — keeping the torch build resolved from PyPI"; \
     fi
 
-# NumPy 2.0 removed `np.sctypes`, but NeMo 2.0.0 still references it in
-# preprocessing/segment.py. Patch it in-place to use explicit dtype lists.
-COPY patch_nemo_numpy2.py /tmp/patch_nemo_numpy2.py
-RUN python /tmp/patch_nemo_numpy2.py && rm /tmp/patch_nemo_numpy2.py
-
 # Pre-fetch the 5 torchaudio wav2vec2 bundles used by WhisperX for forced
 # alignment (en/fr/de/es/it). Baked into the image so transcriptions with
 # word-timestamps never stall on a first-use download. No HF token needed.
 COPY prefetch_torch_align.py /tmp/prefetch_torch_align.py
 RUN python /tmp/prefetch_torch_align.py && rm /tmp/prefetch_torch_align.py
 
-# Cohere ASR v2 needs Transformers 5 and a newer huggingface-hub than
-# WhisperX allows. Only its inference subprocess uses this environment.
-# Share the selected CPU/CUDA/ROCm torch build and torchaudio alignment.
-COPY requirements-cohere.txt .
-ENV COHERE_PYTHON=/opt/cohere/bin/python
-RUN python -m venv --system-site-packages /opt/cohere && \
-    "$COHERE_PYTHON" -m pip install --no-cache-dir -r requirements-cohere.txt && \
-    "$COHERE_PYTHON" -c "from transformers import CohereAsrV2ForConditionalGeneration, CohereAsrV2Processor; from torchaudio.functional import forced_align"
+# Verify the shared inference environment at build time. Cohere continues
+# to run in a separate process and can still use a custom COHERE_PYTHON.
+RUN pip check && python -c "from nemo.collections.asr.models import ASRModel; import whisperx.asr; from transformers import CohereAsrV2ForConditionalGeneration, CohereAsrV2Processor; from torchaudio.functional import forced_align"
 
 COPY . .
 
